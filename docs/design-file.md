@@ -31,7 +31,7 @@ The design system up to 0.4.1 (the CSS, the renderers, the two looks, the graphs
 - Sigrid and React are peers, so that an app has one copy of each.
 - A part the suite needs and Sigrid lacks is added to Sigrid, not to Imago or to an app.
 
-The app calls, each once: `defineApp`, `startApp`, `AppWindow`. Inside: `useNotify`, `useWindow`, `useGlass`, `useFocusKept`,
+The app calls, each once: `defineApp`, `startApp`, `AppWindow`. Inside: `useNotify`, `useNotices`, `useWindow`, `useGlass`, `useFocusKept`,
 `focusContent`, and `ScreenBoundary` round a part that may fail. [using-imago.md](using-imago.md), section 3, has them.
 
 - An app does not write what the shell draws: `AppShell`, `TitleBar`, `WindowControls`, `CommandPalette`, `CommandsProvider`,
@@ -45,6 +45,11 @@ The app calls, each once: `defineApp`, `startApp`, `AppWindow`. Inside: `useNoti
   `useDesktopGuard` or `CommandsProvider` itself.
 - The zoom is the shell's: `useWindow` gives its level (`zoom`) and `setZoom`, for a setting of the app. An app starts no `useZoom`
   of its own, and keeps no level of its own.
+- An app whose screen must stay clear keeps its notices: `keepNotices` in `defineApp`, and `useNotices` for the place it draws them
+  in (a drawer, behind a bell with the count of those to read). A notice that asks for nothing then does not float; an error, and a
+  notice with a button, float in every app.
+- What ends while the person is elsewhere is said on the desktop (`tell` of `useWindow`), only for what they wait for, and the app
+  has a setting to turn it off. It is never the one place a thing is said: what it says is on the page too.
 - A prop is added to `AppWindow` when a second app needs it. Until then the need is met by a region.
 
 ## The look

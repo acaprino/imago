@@ -62,7 +62,7 @@ function fakeWindow({ kept = null, glass = false, refused = [] }) {
       window.log.push(`${command} answered`);
       if (window.refused.includes(command)) throw new Error('refused');
       if (command === 'plugin:event|listen') (listeners[args.event] ??= []).push(args.handler);
-      const answers = { 'plugin:window|is_maximized': false, 'plugin:event|listen': 1, 'plugin:imago-shell|kept_theme': kept, 'plugin:imago-shell|kept_glass': glass };
+      const answers = { 'plugin:window|is_maximized': false, 'plugin:event|listen': 1, 'plugin:imago-shell|kept_theme': kept, 'plugin:imago-shell|kept_glass': glass, 'plugin:imago-shell|notice': true };
       return command in answers ? answers[command] : null;
     },
   };
@@ -470,6 +470,41 @@ try {
     await page.waitForFunction(() => window.added.length > 0);
     assert.ok(await left() >= 4, 'its time goes on');
     await page.waitForFunction(() => document.querySelectorAll('[data-toasts] [data-part="root"]').length === 1);
+  });
+
+  await onPage('an app that keeps its notices draws them: one that asks for nothing does not float, and is heard', {}, async (page) => {
+    await page.goto(`${url}?kept`);
+    await page.waitForSelector('[data-slot="app-shell"]');
+    await open(page, 'notices');
+    await page.getByRole('button', { name: 'A notice', exact: true }).click();
+    const kept = page.getByRole('list', { name: 'Notices kept' }).getByRole('listitem');
+    await kept.filter({ hasText: 'The item is saved.' }).waitFor();
+    assert.equal(await page.locator('[data-toasts] [data-part="root"]').count(), 0, 'it floats');
+    await page.getByRole('status').filter({ hasText: 'The item is saved.' }).waitFor({ state: 'attached' });
+    await page.getByRole('button', { name: 'Always the same' }).click();
+    await page.getByRole('button', { name: 'Always the same' }).click();
+    await kept.filter({ hasText: 'The server is busy.' }).waitFor();
+    assert.equal(await kept.count(), 2, 'one with the id of another takes its place');
+    await page.getByRole('button', { name: 'An error' }).click();
+    await page.locator('[data-toasts]').getByText('The server did not answer.').waitFor();
+    assert.equal(await kept.count(), 3, 'all are kept, the newest first');
+    assert.match(await kept.first().innerText(), /The server did not answer/);
+    await page.getByText('3 to read').waitFor();
+    await page.getByRole('button', { name: 'Read', exact: true }).click();
+    await page.getByText('0 to read').waitFor();
+    await shot(page, 'notices-kept');
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    await kept.first().waitFor({ state: 'detached' });
+  });
+
+  await onPage('a notice of the desktop is asked of the window, and calls the page when it is pressed', { own: true }, async (page) => {
+    await open(page, 'window');
+    await page.getByRole('button', { name: 'On the desktop, in three seconds' }).click();
+    const asked = () => page.evaluate(() => window.calls.filter(([name]) => name === 'plugin:imago-shell|notice').map(([, args]) => args));
+    await page.waitForFunction(() => window.calls.some(([name]) => name === 'plugin:imago-shell|notice'));
+    assert.deepEqual(await asked(), [{ key: '1', title: 'Imago demo', text: '3 items · Imago demo' }]);
+    await page.evaluate(() => window.emit('notice-pressed', '1'));
+    await page.getByText('The notice was pressed.').waitFor();
   });
 
   await onPage('a screen that two views share stays as it is when the view changes, and one that is not shared goes', {}, async (page) => {

@@ -28,7 +28,7 @@ const OPAQUE: Material = Material::Opaque {
 const _: fn(&str, &str) = imago_shell::message::tell;
 
 /// Every command, with arguments it takes.
-fn commands() -> [(&'static str, Value); 7] {
+fn commands() -> [(&'static str, Value); 8] {
     [
         ("set_theme", json!({ "theme": "dark", "resolved": "dark" })),
         ("kept_theme", json!({})),
@@ -40,6 +40,10 @@ fn commands() -> [(&'static str, Value); 7] {
         ),
         ("ready", json!({})),
         ("chrome", json!({ "title": "Imago", "progress": 40 })),
+        (
+            "notice",
+            json!({ "key": "1", "title": "Imago", "text": "A job ended." }),
+        ),
     ]
 }
 

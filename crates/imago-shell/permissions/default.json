@@ -1,7 +1,7 @@
 {
   "default": {
-    "description": "The window's own commands: its theme, its glass, its maximize button, its first frame, its title and its taskbar button.",
-    "permissions": ["allow-set-theme", "allow-kept-theme", "allow-set-glass", "allow-kept-glass", "allow-caption", "allow-ready", "allow-chrome"]
+    "description": "The window's own commands: its theme, its glass, its maximize button, its first frame, its title, its taskbar button and its notice on the desktop.",
+    "permissions": ["allow-set-theme", "allow-kept-theme", "allow-set-glass", "allow-kept-glass", "allow-caption", "allow-ready", "allow-chrome", "allow-notice"]
   },
   "permission": [
     {
@@ -38,6 +38,11 @@
       "identifier": "allow-chrome",
       "description": "The page tells the window its title and the progress of its taskbar button.",
       "commands": { "allow": ["chrome"] }
+    },
+    {
+      "identifier": "allow-notice",
+      "description": "The page says something on the desktop, when the window is not in front.",
+      "commands": { "allow": ["notice"] }
     }
   ]
 }
