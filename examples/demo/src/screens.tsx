@@ -4,7 +4,7 @@ import { useMedia } from '@acaprino/sigrid';
 import { Badge, Button, Cluster, Column, Icon, Input, Select, Switch, Text, Textarea, ToggleGroup, ToggleGroupItem } from '@acaprino/sigrid/primitives';
 import { DescriptionList, Empty, FormField, ItemList, ItemRow, SearchField, SettingRow } from '@acaprino/sigrid/components';
 import { Inspector, Panel } from '@acaprino/sigrid/layout';
-import { useGlass, useNotify, useWindow } from '@acaprino/imago';
+import { useGlass, useNotices, useNotify, useWindow } from '@acaprino/imago';
 import { KINDS, STATES, type Item, type Kind, type State } from './items';
 
 function StateBadge({ state }: { state: State }) {
@@ -93,6 +93,7 @@ export function Words({ view }: { view: 'notices' | 'window' }) {
   const notify = useNotify();
   const window_ = useWindow();
   const [glass, setGlass] = useGlass();
+  const notices = useNotices();
   const [words, setWords] = useState('3 items · Imago demo');
   const about = view === 'window'
     ? 'The words are the title of the window, until it has its own again.'
@@ -108,6 +109,8 @@ export function Words({ view }: { view: 'notices' | 'window' }) {
               <Button variant="outline" onClick={() => window_.setTitle(words)}>Title of the window</Button>
               <Button variant="outline" onClick={() => window_.setTitle(null)}>Its own title</Button>
             </Cluster>
+            {/* With the window in front nothing is said: three seconds to go to another one. */}
+            {window_.own && <Cluster><Button variant="outline" onClick={() => setTimeout(() => void window_.tell('Imago demo', words, () => notify('The notice was pressed.')), 3000)}>On the desktop, in three seconds</Button></Cluster>}
             {/* A browser has no glass: the setting is in a window of its own. */}
             {window_.own && <SettingRow label="Glass" description="What is behind the window shows through it" control={<Switch aria-label="Glass" checked={glass} onCheckedChange={setGlass} />} />}
             {window_.own && <SettingRow label="Zoom" description={`${Math.round(window_.zoom * 100)}%`} control={<Button variant="outline" onClick={() => void window_.setZoom(1)}>Reset zoom</Button>} />}
@@ -123,6 +126,12 @@ export function Words({ view }: { view: 'notices' | 'window' }) {
               <Button variant="outline" onClick={() => notify('The server did not answer.', { kind: 'error' })}>An error</Button>
               <Button variant="outline" onClick={() => notify('The server is busy.', { id: 'busy' })}>Always the same</Button>
             </Cluster>
+            {notices.items.length > 0 && (
+              <>
+                <Cluster><Text variant="strong">{notices.unread} to read</Text><Button variant="outline" onClick={notices.read}>Read</Button><Button variant="outline" onClick={notices.clear}>Clear</Button></Cluster>
+                <ItemList aria-label="Notices kept">{notices.items.map((item) => <ItemRow key={item.id} title={item.text} unread={item.unread} />)}</ItemList>
+              </>
+            )}
             <Cluster>{STATES.map(({ id }) => <StateBadge key={id} state={id} />)}<Badge variant="secondary">Neutral</Badge></Cluster>
           </>
         )}

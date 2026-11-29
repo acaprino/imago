@@ -3,9 +3,9 @@
 //! modules:
 //!
 //! - [`plugin`]: the commands `set_theme`, `kept_theme`, `set_glass`, `kept_glass`, `caption`,
-//!   `ready` and `chrome`. As a plugin they have permissions of their own (`imago-shell:default`),
-//!   so a page that is not local (one on `http://127.0.0.1`) gets them by its capability, without
-//!   an application manifest.
+//!   `ready`, `chrome` and `notice`. As a plugin they have permissions of their own
+//!   (`imago-shell:default`), so a page that is not local (one on `http://127.0.0.1`) gets them by
+//!   its capability, without an application manifest.
 //! - [`open_main`]: the window, with everything a window needs right after it is built; hidden
 //!   until the page has drawn, where it was last time, in the theme and the glass it had.
 //! - A lost page is reloaded, a lost browser process builds the window again, and what neither
@@ -14,7 +14,7 @@
 use crate::{
     frame::{install_reload_menu, install_snap_layouts, SnapLayouts},
     guard::{disable_browser_accelerators, guard_window, trim_context_menu},
-    message,
+    message, notice as desktop,
     recovery::{recovery_action, watch_process_failures, Recovery, RecoveryAction},
     theme::{drawn_by_page, parse_theme, save_glass, save_theme, saved_glass, saved_theme},
     window_state::{load_state, measure, restore, save_state, state_to_save, WindowState},
@@ -45,6 +45,9 @@ const MAIN: &str = "main";
 /// The event that tells the page its window came back ([`show_main`]). WebView2 gives the page no
 /// focus event for a window that was hidden.
 const SHOWN: &str = "window-shown";
+
+/// The event that tells the page which notice of the desktop was pressed ([`notice`]).
+const PRESSED: &str = "notice-pressed";
 
 /// How long the window waits for the page's first frame before it is shown anyway: a page that
 /// never says `ready` must not leave an invisible process behind.
@@ -188,7 +191,7 @@ fn text(error: impl Display) -> String {
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("imago-shell")
         .invoke_handler(tauri::generate_handler![
-            set_theme, kept_theme, set_glass, kept_glass, caption, ready, chrome
+            set_theme, kept_theme, set_glass, kept_glass, caption, ready, chrome, notice
         ])
         .setup(|app, _| {
             app.manage(Shell::default());
@@ -329,6 +332,43 @@ fn chrome<R: Runtime>(
             .map_err(text)?;
     }
     Ok(())
+}
+
+/// Says something on the desktop when the window is not in front: true when it is said, false when the
+/// person has the window before them, or the app has no name of its own. A notice that is pressed
+/// brings the window back and tells the page which one it was (`key`).
+#[tauri::command(async)]
+fn notice<R: Runtime>(
+    window: WebviewWindow<R>,
+    shell: State<'_, Shell>,
+    key: String,
+    title: String,
+    text: String,
+) -> Result<bool, String> {
+    shell.options_of(&window)?;
+    let app = window.app_handle().clone();
+    let id = app.config().identifier.clone();
+    if id.is_empty() || window.is_focused().unwrap_or(true) {
+        return Ok(false);
+    }
+    let name = app
+        .config()
+        .product_name
+        .clone()
+        .unwrap_or_else(|| id.clone());
+    // Off the command: Windows takes its time, and a page that says something waits for nothing.
+    thread::spawn(move || {
+        let pressed = move || {
+            show_main(&app);
+            if let Some(window) = main_window(&app) {
+                let _ = window.emit_to(window.label(), PRESSED, &key);
+            }
+        };
+        if let Err(error) = desktop::show(&id, &name, &title, &text, pressed) {
+            eprintln!("imago-shell: notice: {error}");
+        }
+    });
+    Ok(true)
 }
 
 fn taskbar(progress: Option<u8>) -> ProgressBarState {

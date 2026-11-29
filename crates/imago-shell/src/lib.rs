@@ -13,6 +13,7 @@
 //!   context menu holds the editing commands only.
 //! - `recovery`: what failed in WebView2 and what to do about it; a page is reloaded at most
 //!   three times a minute, and nothing is done once the application is closing.
+//! - `notice`: a notice on the desktop, when the window is not in front.
 //! - `window_state`: where the window was, brought back inside the monitors there are now.
 //!
 //! The decisions (parsing, files, limits, geometry) are plain functions that need no window; the Win32
@@ -23,6 +24,7 @@ mod frame;
 mod guard;
 mod main_window;
 pub mod message;
+mod notice;
 mod recovery;
 pub mod single_instance;
 mod theme;
