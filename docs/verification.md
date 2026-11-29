@@ -111,6 +111,9 @@ By hand and by eye, on the owner's machine, from the same program:
 9. The place kept: moved, maximized, closed and started again; with a second display taken away.
 10. A scale other than 100%, two displays with different scales, a high contrast theme, Narrator on the frame.
 11. F5, F12 and Ctrl+R do nothing, and the menu of a right press is the editing one, in fields only.
+12. The notice on the desktop (the view Window of the demo, «On the desktop, in three seconds», with another window in front): it
+    shows under the app's name, for a program that was not installed; a press brings the window to the front and the page says so;
+    with the window in front nothing shows.
 
 ## What was run before, of the crate
 

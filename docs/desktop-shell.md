@@ -195,8 +195,10 @@ notice (`useNotify`).
 | The maximize button's rectangle | `plugin:imago-shell\|caption`, `x`, `y`, `width`, `height` | page to Rust. The numbers go to the overlay unchanged |
 | The first frame | `plugin:imago-shell\|ready`, no arguments | page to Rust. The page has drawn: the window is shown |
 | The title and the taskbar | `plugin:imago-shell\|chrome`, `title` and `progress` (a whole number from 0 to 100, or null), always both | page to Rust. A job that ends while the window is not in front asks for attention |
+| A notice on the desktop | `plugin:imago-shell\|notice`, `key`, `title` and `text` | page to Rust. Said only when the window is not in front: the answer is whether it is said (3.6) |
 | Hover and press of the maximize button | the event `caption-maximize`, payload `{ hover, pressed }`, sent at every change and again at every `caption` | Rust to page. Listening needs `core:event:allow-listen` and `core:event:allow-unlisten` (section 3.5) |
 | The window came back | the event `window-shown`, sent by `show_main`: WebView2 gives the page no focus event for that | Rust to page |
+| A notice of the desktop was pressed | the event `notice-pressed`, payload the `key` of the notice, after `show_main` | Rust to page |
 
 Only the main window has the commands. They run off the window's thread, so two sent together have no fixed order: a page
 that sends one again waits for the answer to the one before.
@@ -228,6 +230,7 @@ The shell of `@acaprino/imago` does it; an app writes none of it.
 5. The title bar drawn, `caption`, by `useSnapLayouts`; `caption-maximize` comes back.
 6. `useWindowControls` and `useZoom` of Sigrid for the buttons and the zoom.
 7. `chrome`: the title and the progress, from the first time the app sets one; `window-shown` comes back.
+8. `notice`: what the app says on the desktop (`tell` of `useWindow`); `notice-pressed` comes back.
 
 `set_theme`, `set_glass` and `chrome` go one at a time: the next is sent when the one before has answered, and of those that came
 meanwhile only the last. `ready` waits for the theme and the glass told before it. A button or the zoom that fails is said in a notice; a failure of the rest is written in the console. In a browser nothing
@@ -246,12 +249,12 @@ serves a part of the wiring that an app can leave out, and says so:
 | `core:window:allow-is-maximized` | `useWindowControls`: the button's icon and name follow the window's state, read when the window is resized |
 | `core:window:allow-start-dragging`, `core:window:allow-internal-toggle-maximize` | Only with drag regions (section 2): a press on one drags the window, and a double click on one maximizes it. A title bar with no `data-tauri-drag-region` needs neither |
 | `core:webview:allow-set-webview-zoom` | `useZoom` |
-| `core:event:allow-listen`, `core:event:allow-unlisten` | The events `caption-maximize` and `window-shown`, the resize events, and the function that stops listening |
+| `core:event:allow-listen`, `core:event:allow-unlisten` | The events `caption-maximize`, `window-shown` and `notice-pressed`, the resize events, and the function that stops listening |
 
 A call the capability does not allow is a rejected promise. Sigrid's hooks pass it to their `onError`, and a refused zoom
 goes back to the level it had; a refused drag leaves the window where it is, and nobody is told.
 
-The seven commands of the plugin are granted by `imago-shell:default`, in a capability beside it
+The eight commands of the plugin are granted by `imago-shell:default`, in a capability beside it
 (`examples/demo/src-tauri/capabilities/shell.json`). A page that is not embedded in the app (a server on
 `http://127.0.0.1`) is refused every command until a capability names it, the plugin's and Tauri's own alike:
 `"remote": { "urls": ["http://127.0.0.1:*"] }` is any port of that address and no other host. A capability may also be
@@ -260,6 +263,17 @@ added once the port is known. The guard is a second lock: the window goes only t
 The file with the nine is
 `examples/demo/src-tauri/capabilities/default.json` of the repository `acaprino/imago` (it is not in the npm package); it grants these nine and nothing else, and its `windows` names
 the label `main`. [using-imago.md](using-imago.md), section 4, shows the file's shape.
+
+### 3.6 A notice on the desktop
+
+The page asks for it (`tell` of `useWindow`) and the crate says it, as a notice of Windows (`tauri-winrt-notification`, the library
+under Tauri's own plugin). With the window in front nothing is said, and the answer is false.
+
+- Windows calls the app by its `productName` in `tauri.conf.json`, and knows it by its `identifier`. An app that was not installed
+  has no shortcut that says so: the name is written in `HKEY_CURRENT_USER\Software\Classes\AppUserModelId`, under the identifier.
+- A press while the notice is on the screen is `show_main` and then the event `notice-pressed`, with the notice's `key`. A notice
+  that went to the notification centre calls nothing: Windows would start the app for it, which needs an installed one.
+- Windows says nothing with its notifications off, for the app or for all, and no error comes back.
 
 ## 4. WebView2 recovery
 

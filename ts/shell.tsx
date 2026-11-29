@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useDesktopGuard, useWords, type ThemeDef } from '@acaprino/sigrid';
 import { useCommand, useSchemeCommands, type SchemeCommandsOptions } from '@acaprino/sigrid/assemblies';
 import { Toasts, type ToastItem } from '@acaprino/sigrid/components';
-import { Icon } from '@acaprino/sigrid/primitives';
+import { Icon, Text } from '@acaprino/sigrid/primitives';
 import { readHost, tauriApi, useZoom, type TauriErrorHandler } from '@acaprino/sigrid/tauri';
 import type { App } from './app.js';
 import { useFocusFollowed } from './focus.js';
@@ -17,6 +17,26 @@ import { SHELL_WORDS, type ShellWords } from './words.js';
  */
 export type Notify = (text: string, options?: Partial<Omit<ToastItem, 'text'>>) => void;
 
+/** A notice the shell keeps, for an app that keeps them (`keepNotices`). */
+export interface KeptNotice {
+  readonly id: string;
+  readonly text: string;
+  readonly kind: ToastItem['kind'];
+  /** When it was said. */
+  readonly at: Date;
+  /** Said since the person last read them. */
+  readonly unread: boolean;
+}
+
+/** The notices kept, the newest first, at most thirty: an app draws them in a place of its own. Without `keepNotices` there are none. */
+export interface Notices {
+  readonly items: readonly KeptNotice[];
+  readonly unread: number;
+  /** The person has them before their eyes. */
+  read(): void;
+  clear(): void;
+}
+
 /** The window the app runs in. In a browser it does nothing but the title of the page. */
 export interface WindowHandle {
   /** The app runs in a window of its own, and not in a browser. */
@@ -27,6 +47,12 @@ export interface WindowHandle {
   setProgress(percent: number | null): void;
   /** Calls `handler` when the window is shown again (from the notification area, or because the app was started again); returns how to stop. */
   onShown(handler: () => void): () => void;
+  /**
+   * Says something on the desktop, when the window is not in front: resolves to whether it is said. A notice that is pressed while it
+   * is on the screen brings the window back and calls `pressed`. With the window before the person, and in a browser, nothing is
+   * said: what matters there is on the page.
+   */
+  tell(title: string, text: string, pressed?: () => void): Promise<boolean>;
   /** The zoom of the page, the one the shell controls with the keys and the wheel: 1 is 100%, from 0.5 to 2. In a browser it is 1. */
   readonly zoom: number;
   /** Zooms to `level` (to the nearest tenth, kept in the app's storage); 1 is back to 100%. Resolves to whether the window took it; in a browser it does nothing and resolves to false. */
@@ -44,6 +70,7 @@ interface Shell {
   app: App;
   words: ShellWords;
   notify: Notify;
+  notices: Notices;
   window: WindowHandle;
   glass: Glass;
   /** The scheme drawn now: the person's light or dark, or the system's for the system's look. */
@@ -62,6 +89,9 @@ export function useShell(): Shell {
 
 /** Says something to the person, in the one stack of notices of the window. */
 export const useNotify = (): Notify => useShell().notify;
+
+/** The notices the shell keeps, for an app that draws them (`keepNotices`). */
+export const useNotices = (): Notices => useShell().notices;
 
 /** The window the app runs in. */
 export const useWindow = (): WindowHandle => useShell().window;
@@ -86,6 +116,8 @@ export const lookOf = (app: App, glass = false, secondary = false): SchemeComman
 const PLUGIN = 'plugin:imago-shell|';
 const READY_FALLBACK_MS = 250;
 const NOTICE_MS = 5000;
+/** How many notices are kept: a place to look back at, not a log. */
+const KEPT = 30;
 /** What the person asks the window for: a failure of these is said. */
 const ASKED = new Set(['minimize', 'toggleMaximize', 'close', 'setZoom']);
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -128,8 +160,11 @@ let glassTold: Promise<void> = Promise.resolve();
 
 /** A notice in the stack: its `id` is its own, and `said` is the one its caller gave. */
 type Notice = ToastItem & { said: string | undefined };
+/** One that is kept, with the id the app gave it. */
+type Said = KeptNotice & { said: string | undefined };
 
 let notices = 0; // not crypto.randomUUID, which a page served over plain http does not have
+let told = 0; // the notices of the desktop
 
 /** What the window said it keeps when the page started: its theme (`untold` when it did not say), and whether it is glass (null when it did not say). */
 export interface Kept {
@@ -146,6 +181,8 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
   const [glass, setGlass] = useState(own && kept.glass === true);
   const [scheme, setScheme] = useState<'light' | 'dark'>(() => (document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'));
   const [items, setItems] = useState<Notice[]>([]);
+  const [said, setSaid] = useState<readonly Said[]>([]);
+  const pressed = useRef(new Map<string, () => void>());
   const [title, setTitle] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const shown = useRef(new Set<() => void>());
@@ -153,8 +190,15 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
   const notify = useCallback<Notify>((text, options) => {
     // A new id each time: Sigrid keeps the node of one it has, and a screen reader reads only what is added.
     const item: Notice = { ...options, id: `notice-${++notices}`, said: options?.id, text };
+    if (app.keepNotices) {
+      const kept: Said = { id: item.id, said: item.said, text, kind: item.kind, at: new Date(), unread: true };
+      setSaid((now) => [kept, ...now.filter((other) => other.said === undefined || other.said !== kept.said)].slice(0, KEPT));
+      if (item.kind !== 'error' && !item.undo && !item.actions) return;
+    }
     setItems((now) => [...now.filter(({ said }) => said === undefined || said !== item.said), item]);
-  }, []);
+  }, [app]);
+  const read = useCallback(() => setSaid((now) => (now.some(({ unread }) => unread) ? now.map((item) => ({ ...item, unread: false })) : now)), []);
+  const clear = useCallback(() => setSaid([]), []);
   const failed = useMemo<TauriErrorHandler>(() => (call, error) => {
     if (ASKED.has(call)) notify(words.windowFailed(call, message(error)), { id: `window-${call}`, kind: 'error' });
     else console.warn(`imago: ${call}:`, error);
@@ -167,6 +211,7 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
   const shell = useMemo<Shell>(() => {
     return {
       app, words, notify, scheme,
+      notices: { items: said, unread: said.filter(({ unread }) => unread).length, read, clear },
       glass: [glass, (on) => { if (own) setGlass(on); }],
       window: {
         own, setTitle, zoom, setZoom,
@@ -175,10 +220,23 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
           shown.current.add(handler);
           return () => { shown.current.delete(handler); };
         },
+        tell: async (title, text, press) => {
+          if (!own) return false;
+          const key = String(++told);
+          if (press) pressed.current.set(key, press);
+          let shown = false;
+          try {
+            shown = await tauriApi.invoke(`${PLUGIN}notice`, { key, title, text }) === true;
+          } catch (error) {
+            console.warn('imago: notice:', error);
+          }
+          if (!shown) pressed.current.delete(key);
+          return shown;
+        },
       },
       failed,
     };
-  }, [app, own, words, glass, notify, failed, zoom, setZoom, scheme]);
+  }, [app, own, words, glass, notify, said, read, clear, failed, zoom, setZoom, scheme]);
 
   useFocusFollowed();
   useDesktopGuard(inWindow && released, { ownKeysIn: app.ownKeysIn });
@@ -202,10 +260,10 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
   }, [own]);
 
   // The title and the job: sent from the first change on, always both.
-  const told = useRef(false);
+  const sent = useRef(false);
   useEffect(() => {
-    if (title === null && progress === null && !told.current) return;
-    told.current = true;
+    if (title === null && progress === null && !sent.current) return;
+    sent.current = true;
     document.title = title ?? app.name;
     if (own) void chrome({ title: title ?? app.name, progress });
   }, [app, own, title, progress]);
@@ -217,9 +275,22 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
     return () => { listening.then((stop) => stop(), () => {}); };
   }, [own]);
 
+  // A notice of the desktop that was pressed, by its key.
+  useEffect(() => {
+    if (!own) return;
+    const listening = tauriApi.listen<string>('notice-pressed', ({ payload }) => {
+      pressed.current.get(payload)?.();
+      pressed.current.delete(payload);
+    });
+    listening.catch((error: unknown) => console.warn('imago: notice-pressed:', error));
+    return () => { listening.then((stop) => stop(), () => {}); };
+  }, [own]);
+
   return (
     <ShellContext value={shell}>
       {children}
+      {/* What is kept and does not float is heard. */}
+      {app.keepNotices ? <Text as="div" srOnly role="status">{said[0] ? <Text key={said[0].id}>{said[0].text}</Text> : null}</Text> : null}
       {/* After the app, so that its commands come after the app's in the palette. */}
       <Look app={app} own={own} secondary={secondary} untold={kept.untold} glass={glass} drawn={setScheme} />
       {own ? <GlassCommand /> : null}

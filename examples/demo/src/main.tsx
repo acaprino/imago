@@ -17,6 +17,8 @@ const DEMO = defineApp({
   accent: '#006398',
   storage: { scheme: 'imago.scheme', zoom: 'imago.zoom', sidebar: 'imago.sidebar' },
   ownKeysIn: '[data-engine]',
+  // `?kept`: the notices are kept, and drawn on their own screen.
+  keepNotices: new URLSearchParams(location.search).has('kept'),
 });
 
 type View = 'items' | 'new' | 'notices' | 'broken' | 'window';

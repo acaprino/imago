@@ -17,6 +17,12 @@ export interface AppDefinition {
   /** The keys of the browser's storage for the scheme (light, dark or the system's), for the zoom and for the collapsed sidebar. */
   storage: { scheme: string; zoom: string; sidebar: string };
   /**
+   * What the app says is kept, and the app draws it in a place of its own (`useNotices`): a notice that asks for nothing does not
+   * float over the page, and is heard by a screen reader. An error, and a notice with a button, float as in any app. Absent: every
+   * notice floats, and none is kept.
+   */
+  keepNotices?: boolean;
+  /**
    * A CSS selector for the places of the app that run their own keys and menu (`'.xterm, .cm-editor'`: a terminal, a code
    * editor). There the shell leaves alone the browser's keys it takes away, and the keys of the commands. The app writes the
    * selector of its engines and nothing else: what it names no longer has the shell's keys.
