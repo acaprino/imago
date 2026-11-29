@@ -495,6 +495,17 @@ try {
     await shot(page, 'notices-kept');
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
     await kept.first().waitFor({ state: 'detached' });
+    // Keeping a notice does not give `useWindow()` a new object, which would restart an effect that depends on it (here, the job's timer).
+    await palette(page, 'Check all items');
+    await page.keyboard.press('Enter');
+    const progress = page.getByRole('progressbar', { name: 'Items checked' });
+    await progress.waitFor();
+    for (let k = 0; k < 6; k++) {
+      await page.waitForTimeout(120);
+      await page.getByRole('button', { name: 'A notice', exact: true }).click();
+    }
+    const done = await progress.count() ? Number(await progress.getAttribute('aria-valuenow')) : 100;
+    assert.ok(done > 0, `the job did not move past ${done}% while notices were kept`);
   });
 
   await onPage('a notice of the desktop is asked of the window, and calls the page when it is pressed', { own: true }, async (page) => {

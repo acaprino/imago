@@ -208,35 +208,38 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
   // The one controller of the page: the app reads and sets it through `useWindow`, and never starts a second one.
   const { zoom, setZoom } = useZoom({ storageKey: app.storage.zoom, onError: failed, enabled: secondary ? false : undefined });
 
+  // The handle stays the same object when a notice is kept, so an app's effect that depends on `useWindow()` does not run again.
+  const window_ = useMemo<WindowHandle>(() => ({
+    own, setTitle, zoom, setZoom,
+    setProgress: (percent) => setProgress(percent === null ? null : Math.round(Math.min(100, Math.max(0, percent)))),
+    onShown: (handler) => {
+      shown.current.add(handler);
+      return () => { shown.current.delete(handler); };
+    },
+    tell: async (title, text, press) => {
+      if (!own) return false;
+      const key = String(++told);
+      if (press) pressed.current.set(key, press);
+      let shown = false;
+      try {
+        shown = await tauriApi.invoke(`${PLUGIN}notice`, { key, title, text }) === true;
+      } catch (error) {
+        console.warn('imago: notice:', error);
+      }
+      if (!shown) pressed.current.delete(key);
+      return shown;
+    },
+  }), [own, zoom, setZoom]);
+
   const shell = useMemo<Shell>(() => {
     return {
       app, words, notify, scheme,
       notices: { items: said, unread: said.filter(({ unread }) => unread).length, read, clear },
       glass: [glass, (on) => { if (own) setGlass(on); }],
-      window: {
-        own, setTitle, zoom, setZoom,
-        setProgress: (percent) => setProgress(percent === null ? null : Math.round(Math.min(100, Math.max(0, percent)))),
-        onShown: (handler) => {
-          shown.current.add(handler);
-          return () => { shown.current.delete(handler); };
-        },
-        tell: async (title, text, press) => {
-          if (!own) return false;
-          const key = String(++told);
-          if (press) pressed.current.set(key, press);
-          let shown = false;
-          try {
-            shown = await tauriApi.invoke(`${PLUGIN}notice`, { key, title, text }) === true;
-          } catch (error) {
-            console.warn('imago: notice:', error);
-          }
-          if (!shown) pressed.current.delete(key);
-          return shown;
-        },
-      },
+      window: window_,
       failed,
     };
-  }, [app, own, words, glass, notify, said, read, clear, failed, zoom, setZoom, scheme]);
+  }, [app, own, words, glass, notify, said, read, clear, failed, window_, scheme]);
 
   useFocusFollowed();
   useDesktopGuard(inWindow && released, { ownKeysIn: app.ownKeysIn });
