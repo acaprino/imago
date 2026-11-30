@@ -940,6 +940,55 @@ try {
     await context.close();
   }
 
+  // UI Studio: all 4 tabs (Look & live color picker, Controls, Layouts, Events & R12 Z undo), zero overflow at phone and desktop.
+  for (const width of [340, 1440]) {
+    await onPage(`UI Studio tabs have no overflow at ${width}`, { width, scheme: 'dark' }, async (page) => {
+      await page.locator('[data-slot="title-bar"]').getByRole('button', { name: 'UI Studio' }).click();
+      await page.getByRole('tablist', { name: 'Studio sections' }).waitFor();
+      for (const tabName of ['Look', 'Controls', 'Layouts', 'Events']) {
+        await page.getByRole('tab', { name: tabName }).click();
+        await still(page);
+        if (width === 1440) await shot(page, `studio-${tabName.toLowerCase()}-dark`);
+        assert.deepEqual(await overflow(page), [], `studio ${tabName} at ${width}: overflow`);
+      }
+    });
+  }
+
+  await onPage('UI Studio live color picker, density and interaction bridge Z undo work end to end', { width: 1440, scheme: 'dark' }, async (page) => {
+    await page.keyboard.press('Control+Shift+U');
+    await page.getByRole('tablist', { name: 'Studio sections' }).waitFor();
+
+    // Live color picker: suite preset and custom color picker update theme tokens, then reset restores Imago's look.
+    const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim());
+    const before = await primary();
+    await page.getByRole('button', { name: 'Xiox' }).click();
+    await page.waitForFunction((prev) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() !== prev, before);
+    const xiox = await primary();
+    const picker = page.getByLabel('Custom color');
+    await picker.fill('#2e8b57');
+    await picker.dispatchEvent('input');
+    await picker.dispatchEvent('change');
+    await page.waitForFunction((prev) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() !== prev, xiox);
+    await page.getByRole('radio', { name: /Normal/ }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.density === 'normal');
+    await page.getByRole('button', { name: 'Reset to Imago look' }).click();
+    await page.waitForFunction((want) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() === want && document.documentElement.dataset.density === 'compact', before);
+
+    // Interaction bridge + automatic shell Undo + Z key (R12) + distant cue.
+    await page.getByRole('tab', { name: 'Events' }).click();
+    await page.getByRole('button', { name: 'Archive sample' }).click();
+    await page.getByText('Archived «Release checklist»').waitFor();
+    assert.equal(await page.getByRole('list', { name: 'Studio samples' }).getByRole('listitem').count(), 2);
+    const traceAfterArchive = await page.evaluate(() => window.__sigridInteractions?.events().map((e) => `${e.kind}:${e.commandId ?? ''}`) ?? []);
+    assert.ok(traceAfterArchive.includes('commit:studio.archive'), traceAfterArchive.join(', '));
+
+    await page.keyboard.press('z');
+    await page.getByText('Archived «Release checklist»').waitFor({ state: 'hidden' });
+    assert.equal(await page.getByRole('list', { name: 'Studio samples' }).getByRole('listitem').count(), 3);
+    const traceAfterUndo = await page.evaluate(() => window.__sigridInteractions?.events().map((e) => `${e.kind}:${e.source}:${e.commandId ?? ''}`) ?? []);
+    assert.ok(traceAfterUndo.includes('undo:keyboard:studio.archive'), traceAfterUndo.join(', '));
+  });
+
   // For the eye: the top of Xiox, as Imago drew it on 2026-11-20 (tests/xiox), over the top of the demo, at twice its size.
   const tops = [];
   for (const chosen of ['dark', 'light']) {

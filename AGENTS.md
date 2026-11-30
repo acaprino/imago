@@ -23,7 +23,12 @@ tokens, up to v0.4.1, are gone: the look and the components are Sigrid's.
 
 ## Working on the package
 
-- Before UI work, read `docs/design-file.md`: it is the canon, and every other document agrees with it.
+- Before UI work, read `docs/design-file.md`: it is the canon (including its principles for developers and coding agents),
+  and every other document agrees with it.
+- Follow the shell interaction model: declare user actions once with `useCommand` (with `undo` for reversible actions so the
+  shell's `useInteractionUndo` handles notices and `Z` undo automatically, and `cue` + `useInteractionCue` for distant targets).
+  Never mount a second `InteractionProvider` or `useInteractionUndo` in an app (`shell-import`), and verify flows via
+  `useInteractionEvents` or `window.__sigridInteractions`.
 - No class, no style and no stylesheet in this repository: `npm run check` (`sigrid-check` with `own-class`, on `ts/` and on
   the demo's page) stays green, as well as `npm test` and `npm run test:demo`.
 - What the suite needs and Sigrid lacks is added to Sigrid. Imago re-exports nothing of it. A prop is added to `AppWindow` when a

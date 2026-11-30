@@ -22,9 +22,9 @@ The design system up to 0.4.1 (the CSS, the renderers, the two looks, the graphs
 
 | Layer | What it is | Where |
 |---|---|---|
-| Sigrid | The components and the theme engine: colour, type, spaces, density, motion, states, words. It knows no app | `@acaprino/sigrid`; its rules are its `DESIGN.md`, and its `agents/catalog.json` says which entry exports each name |
-| Imago | The base shell of the suite: the window, the frame, the palette, the notices, the look as a theme preset, the icons, the identity of an app | `@acaprino/imago` and the crate `imago-shell` |
-| App | Its screens and its data, made of Sigrid's parts | the app |
+| Sigrid | The components, the theme engine and the semantic interaction bridge: colour, type, spaces, density, motion, states, events, words. It knows no app | `@acaprino/sigrid`; its rules are its `DESIGN.md`, and its `agents/catalog.json` says which entry exports each name |
+| Imago | The base shell of the suite: the window, the frame, the palette, the notices, the R12 undo bridge, the look as a theme preset, the icons, the identity of an app | `@acaprino/imago` and the crate `imago-shell` |
+| App | Its screens, its data and its commands, made of Sigrid's parts | the app |
 
 - A rule about how a part looks or behaves is Sigrid's. Imago does not restate it and does not override it.
 - Imago re-exports nothing of Sigrid: an app imports a part from the entry of Sigrid that has it.
@@ -34,9 +34,38 @@ The design system up to 0.4.1 (the CSS, the renderers, the two looks, the graphs
 The app calls, each once: `defineApp`, `startApp`, `AppWindow`. Inside: `useNotify`, `useNotices`, `useWindow`, `useGlass`, `useFocusKept`,
 `focusContent`, and `ScreenBoundary` round a part that may fail. [using-imago.md](using-imago.md), section 3, has them.
 
-- An app does not write what the shell draws: `AppShell`, `TitleBar`, `WindowControls`, `CommandPalette`, `CommandsProvider`,
-  `Toasts` and `useSchemeCommands` are the shell's (rule `shell-import`). It writes its own `Sidebar`, `Inspector`, `Panel` and
+- An app does not write what the shell draws or wires once for the whole window: `AppShell`, `TitleBar`, `WindowControls`, `CommandPalette`, `CommandsProvider`,
+  `InteractionProvider`, `useInteractionUndo`, `Toasts` and `useSchemeCommands` are the shell's (rule `shell-import`). It writes its own `Sidebar`, `Inspector`, `Panel` and
   commands (`useCommand`).
+
+## Principles and philosophy (for developers and coding agents)
+
+Imago adds a shell philosophy on top of Sigrid's design rules so both human developers and AI coding agents build calm,
+consistent and visceral suite apps without inventing glue code or custom styles:
+
+1. **One shell, zero visual code in apps.** An app composes only Sigrid's primitives, components, layouts (`Column`, `Cluster`,
+   `Grid`, `Cell`, `Split`, `Panel`, `ContentSplit`, `SplitPane`, `Tabs`, `Card`) and assemblies inside `AppWindow`. It writes
+   no class, no inline style and no stylesheet (`sigrid-check` with `own-class`, plus `imago-check`). When a screen needs a
+   missing generic capability, add it to Sigrid instead of building a one-off control in the app.
+2. **ADHD-first calm and clarity.** Neutral surfaces keep focus on content; the app's single hue (`defineApp`) marks only
+   action, selection and state. Keep at most one solid primary `Button` per screen (solid red only to delete), keep shared
+   controls stationary across views, avoid decorative icons, gradients or loops, and ensure every press acts immediately
+   without waiting for motion (`< 250 ms` gesture-only transitions; zero motion under reduced motion).
+3. **One declarative interaction bridge over ad-hoc wiring.** Declare every user action once with `useCommand` (sync or async
+   `run`, optional `cue`, `undo`, `tone`) inside the shell's `CommandsProvider`, which mounts `InteractionProvider` automatically:
+   - **Undo-first for reversible actions (R12):** attach `undo` to `useCommand` instead of asking with a dialog or building
+     manual toast and keyboard listeners. Imago's shell mounts `useInteractionUndo` once: every commit carrying `undo` opens a
+     notice through `useNotify` with the `Z` hint, keeps up to ten entries in reverse time order, blocks double undo and binds
+     `Z` outside text fields and `ownKeysIn`. Reserve `ConfirmDialog` for irreversible destruction only.
+   - **Cross-component cues over prop drilling:** link an action to a distant `Count`, badge or section with `cue` and
+     `useInteractionCue` (coalesced within `CUE_COOLDOWN_MS`, 160 ms, so bulk updates stay calm) rather than effect chains.
+   - **Single root observer for feedback:** subscribe once with `useInteractionEvents` for optional audio, analytics or native
+     feedback (`useInteractionFeedback` from `@acaprino/sigrid/tauri`, opt-in and silent in a browser).
+4. **Built to be verified by people and coding agents.** Never guess a component name or prop: read Sigrid's `agents/catalog.json`
+   and run `npx imago-check` and `npx sigrid-check` before finishing UI work. For end-to-end verification, Playwright and coding
+   agents can read the active bridge's trace and orphan diagnostics from `window.__sigridInteractions` alongside accessible roles.
+
+## Shell behaviour
 - The person collapses the sidebar to its rail, and opens it again, with the button at its head and with a command of the palette.
   It is open at first, and the choice is kept under the app's own storage key. Its head is the name of the list and its count.
 - An app with an engine that takes the keys for itself (a terminal, a code editor) gives `ownKeysIn` to `defineApp`: the selector

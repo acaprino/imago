@@ -37,7 +37,7 @@ export function removedName(source, removed = REMOVED) {
 /** The parts of Sigrid the shell draws, or the hook it calls, with what of @acaprino/imago has it. */
 const SHELL = new Map([
   ['AppShell', 'AppWindow'], ['TitleBar', 'AppWindow'], ['WindowControls', 'AppWindow'], ['CommandPalette', 'AppWindow'],
-  ['CommandsProvider', 'startApp'], ['useSchemeCommands', 'startApp'], ['Toasts', 'useNotify'],
+  ['CommandsProvider', 'startApp'], ['InteractionProvider', 'startApp'], ['useInteractionUndo', 'startApp'], ['useSchemeCommands', 'startApp'], ['Toasts', 'useNotify'],
 ]);
 
 /**

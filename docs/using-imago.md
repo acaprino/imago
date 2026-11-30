@@ -29,7 +29,7 @@ release, already built: nothing is compiled when it is installed.
 imago-shell = { git = "https://github.com/acaprino/imago", tag = "v<x>" }
 ```
 
-- Sigrid (`^6.21.18`), React 19 and `@tauri-apps/api` are peers: the app has one copy of each. An app that runs only in a browser has
+- Sigrid (`^6.22.0`), React 19 and `@tauri-apps/api` are peers: the app has one copy of each. An app that runs only in a browser has
   the last one too: it is loaded only in a window, but its bundler must find it.
 - **The app's `tauri` must resolve to exactly 2.12.5.** The crate pins `tauri = "=2.12.5"`, and with it `serde = "=1.0.229"`,
   `serde_json = "=1.0.154"`, `webview2-com = "=0.39.1"`, `windows-core = "=0.62.2"` and `windows-sys = "=0.61.2"`, so that
@@ -90,8 +90,14 @@ startApp(MURO, document.getElementById('app')!, <Muro />)
 | `useFocusKept` | When one of its arguments changes and what had the focus has gone, the content takes it. `AppWindow` does it for the view; an app with steps of its own passes the step |
 | `focusContent` | Gives the focus to the content: after a press whose own control goes away with what it did |
 
-The commands of the app are Sigrid's `useCommand`, in any component. `examples/demo/src` of the repository `acaprino/imago` is a
-whole app: views, a list with its details, a form, the notices, a job, a screen that fails.
+The commands of the app are Sigrid's `useCommand`, in any component. Because the shell mounts Sigrid's `CommandsProvider`
+(and its `InteractionProvider`) and wires `useInteractionUndo` once for the window, any command that declares `undo`
+automatically shows a notice with Undo and binds `Z` outside text fields and `ownKeysIn` (R12). Use `cue` with
+`useInteractionCue` to notify distant counters or sections without prop drilling, `useInteractionEvents` to observe semantic
+events (`start`, `commit`, `reject`, `undo`, `cue`, `detent`), and `useInteractionFeedback` from `@acaprino/sigrid/tauri`
+when forwarding opt-in feedback to a native command. `examples/demo/src` of the repository `acaprino/imago` is a
+whole app: views, a list with its details, a form, the notices, a job, a screen that fails, and an interactive UI Studio
+with live color and density controls, Sigrid's controls and layouts, and a live event and undo stream.
 
 ## 4. The window
 

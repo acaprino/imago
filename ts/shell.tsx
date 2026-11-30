@@ -1,7 +1,7 @@
 // What the parts of the shell share, for the whole page: the app, its words, the one stack of notices and the window.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDesktopGuard, useWords, type ThemeDef } from '@acaprino/sigrid';
-import { useCommand, useSchemeCommands, type SchemeCommandsOptions } from '@acaprino/sigrid/assemblies';
+import { useCommand, useInteractionUndo, useSchemeCommands, type SchemeCommandsOptions } from '@acaprino/sigrid/assemblies';
 import { Toasts, type ToastItem } from '@acaprino/sigrid/components';
 import { Icon, Text } from '@acaprino/sigrid/primitives';
 import { readHost, tauriApi, useZoom, type TauriErrorHandler } from '@acaprino/sigrid/tauri';
@@ -197,6 +197,7 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
     }
     setItems((now) => [...now.filter(({ said }) => said === undefined || said !== item.said), item]);
   }, [app]);
+  const dismissSaid = useCallback((said: string) => setItems((now) => now.filter((item) => item.said !== said)), []);
   const read = useCallback(() => setSaid((now) => (now.some(({ unread }) => unread) ? now.map((item) => ({ ...item, unread: false })) : now)), []);
   const clear = useCallback(() => setSaid([]), []);
   const failed = useMemo<TauriErrorHandler>(() => (call, error) => {
@@ -295,12 +296,25 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
       {/* What is kept and does not float is heard. */}
       {app.keepNotices ? <Text as="div" srOnly role="status">{said[0] ? <Text key={said[0].id}>{said[0].text}</Text> : null}</Text> : null}
       {/* After the app, so that its commands come after the app's in the palette. */}
+      {secondary ? null : <UndoBridge notify={notify} dismiss={dismissSaid} />}
       <Look app={app} own={own} secondary={secondary} untold={kept.untold} glass={glass} drawn={setScheme} />
       {own ? <GlassCommand /> : null}
       {own ? <GlassTold glass={glass} /> : null}
       <Toasts items={items} durationMs={NOTICE_MS} onDismiss={(id) => setItems((now) => now.filter((item) => item.id !== id))} />
     </ShellContext>
   );
+}
+
+/**
+ * Connects undoable commits on Sigrid's interaction bridge to the shell's notices and the Z shortcut (R12): apps declare
+ * `undo` on `useCommand` and never wire notices or the Z key by hand.
+ */
+function UndoBridge({ notify, dismiss }: { notify: Notify; dismiss: (said: string) => void }) {
+  useInteractionUndo({
+    onOffer: (entry) => notify(entry.label, { id: entry.id, undo: { hint: entry.hint, onClick: entry.undo } }),
+    onConsumed: (entry) => dismiss(entry.id),
+  });
+  return null;
 }
 
 /**

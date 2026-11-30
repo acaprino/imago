@@ -157,7 +157,7 @@ describe('removed.mjs', () => {
   test('no removed entry point is still exported, and the package itself writes no removed name', () => {
     const { exports } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { exports: Record<string, string> };
     for (const entry of Object.keys(exports)) assert.deepEqual(removedIn(`import '@acaprino/imago${entry.slice(1)}';\n`, 'a.ts'), [], entry);
-    for (const file of ['ts/index.ts', 'examples/demo/src/main.tsx', 'examples/demo/index.html']) assert.deepEqual(removedIn(readFileSync(join(root, file), 'utf8'), file), [], file);
+    for (const file of ['ts/index.ts', 'examples/demo/src/main.tsx', 'examples/demo/src/studio.tsx', 'examples/demo/index.html']) assert.deepEqual(removedIn(readFileSync(join(root, file), 'utf8'), file), [], file);
   });
 });
 
@@ -167,8 +167,8 @@ describe('shell-import', () => {
   const found = (text: string, file = 'src/app.tsx'): string[] => rules.shellImport(parseSource(file, text)).map((finding: Finding) => `${finding.line} ${finding.message.split(' of ')[0]}`);
 
   test('finds each part the shell has, under its name, an alias, a re-export or a namespace', () => {
-    const names = "import { AppShell, Inspector, TitleBar as Bar, WindowControls } from '@acaprino/sigrid/layout';\nimport {\n  CommandPalette,\n  CommandsProvider,\n  useSchemeCommands,\n  useCommand,\n} from '@acaprino/sigrid/assemblies';\nexport { Toasts } from \"@acaprino/sigrid/components\";\nimport * as layout from '@acaprino/sigrid/layout';\nconst a = <layout.AppShell />;\n";
-    assert.deepEqual(found(names), ['1 AppShell', '1 TitleBar', '1 WindowControls', '2 CommandPalette', '2 CommandsProvider', '2 useSchemeCommands', '8 Toasts', '10 AppShell']);
+    const names = "import { AppShell, Inspector, TitleBar as Bar, WindowControls } from '@acaprino/sigrid/layout';\nimport { InteractionProvider } from '@acaprino/sigrid';\nimport {\n  CommandPalette,\n  CommandsProvider,\n  useInteractionUndo,\n  useSchemeCommands,\n  useCommand,\n} from '@acaprino/sigrid/assemblies';\nexport { Toasts } from \"@acaprino/sigrid/components\";\nimport * as layout from '@acaprino/sigrid/layout';\nconst a = <layout.AppShell />;\n";
+    assert.deepEqual(found(names), ['1 AppShell', '1 TitleBar', '1 WindowControls', '2 InteractionProvider', '3 CommandPalette', '3 CommandsProvider', '3 useInteractionUndo', '3 useSchemeCommands', '10 Toasts', '12 AppShell']);
     assert.match(rules.shellImport(parseSource('src/a.tsx', names))[0].message, /AppWindow of @acaprino\/imago/);
   });
 
@@ -178,7 +178,7 @@ describe('shell-import', () => {
   });
 
   test('the demo, which is an app of the shell, has none', () => {
-    for (const file of ['main.tsx', 'screens.tsx']) assert.deepEqual(found(readFileSync(join(root, 'examples/demo/src', file), 'utf8'), file), []);
+    for (const file of ['main.tsx', 'screens.tsx', 'studio.tsx']) assert.deepEqual(found(readFileSync(join(root, 'examples/demo/src', file), 'utf8'), file), []);
   });
 
   test('it reads the app\'s sources, not its tests', () => {
