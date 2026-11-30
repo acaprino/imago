@@ -81,6 +81,17 @@ begin «The command»:
 The acrylic of that runner was the same over the dark and over the bright window: Windows drew it, and nothing of what lies behind
 showed through it. That it does on a desktop is not seen: the owner looks at the demo on their own desktop.
 
+## Notice on the desktop
+
+On 2026-11-29 the owner ran the unpacked `imago-demo.exe` of Verify run `46294468012` (commit `bbb38fc`, fetched with
+`npm run demo:fetch`) on Windows 11 `10.0.26200` and drove the view Window («On the desktop, in three seconds»). Every check passed:
+
+| What | Observed |
+|---|---|
+| Unpacked program, with another window in front | Windows showed the notice under the app's name (`Imago demo`); `HKCU\Software\Classes\AppUserModelId\dev.imago.demo` held `DisplayName = Imago demo` |
+| Pressing the notice | Brought the window to the front and showed the page's notice (`The notice was pressed.`) |
+| With the demo window in front | Nothing shown on the desktop |
+
 ## Not run: for the coordinator
 
 From the artifact of a run of Verify on `develop`, on a desktop of Windows 11 (`npm run demo:fetch`, then `npm run capture`). The
@@ -111,9 +122,6 @@ By hand and by eye, on the owner's machine, from the same program:
 9. The place kept: moved, maximized, closed and started again; with a second display taken away.
 10. A scale other than 100%, two displays with different scales, a high contrast theme, Narrator on the frame.
 11. F5, F12 and Ctrl+R do nothing, and the menu of a right press is the editing one, in fields only.
-12. The notice on the desktop (the view Window of the demo, «On the desktop, in three seconds», with another window in front): it
-    shows under the app's name, for a program that was not installed; a press brings the window to the front and the page says so;
-    with the window in front nothing shows.
 
 ## What was run before, of the crate
 
