@@ -145,8 +145,10 @@ const palette = async (page, text) => {
 const region = (page) => page.evaluate(() => {
   const at = document.activeElement;
   if (at === document.body) return 'nowhere';
-  const held = at?.closest('[data-slot="app-shell-skip"], [data-slot="title-bar"], [data-slot="sidebar"], [data-slot="inspector"], [data-slot="app-shell-content"], [data-slot="app-shell-actions"], [data-slot="app-shell-footer"], [data-toasts]');
-  return held?.hasAttribute('data-toasts') ? 'notices' : held?.getAttribute('data-slot') ?? at?.tagName.toLowerCase();
+  const held = at?.closest('[data-slot="app-shell-skip"], [data-slot="title-bar"], [data-slot="sidebar"], [data-slot="sidebar-resize"], [data-slot="inspector"], [data-slot="app-shell-content"], [data-slot="app-shell-actions"], [data-slot="app-shell-footer"], [data-toasts]');
+  if (held?.hasAttribute('data-toasts')) return 'notices';
+  const slot = held?.getAttribute('data-slot');
+  return slot === 'sidebar-resize' ? 'sidebar' : slot ?? at?.tagName.toLowerCase();
 });
 
 /** The places of the controls every view shares, from the start of the bar to its end. */
@@ -824,8 +826,16 @@ try {
 
   await onPage('the switch is as big as a finger needs', { width: 500, touch: true }, async (page) => {
     assert.ok(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'the page is not told of a finger: the test shows nothing');
-    const { width, height } = await switcher(page).boundingBox();
-    assert.ok(width >= 44 && height >= 44, `the switch is ${width} by ${height}`);
+    const box = await switcher(page).boundingBox();
+    // Sigrid 6.21 draws coarse controls at 36px and lays a 44px hit area around them (.touch-area::after).
+    const hit = await switcher(page).evaluate((el) => {
+      const area = getComputedStyle(el, '::after');
+      return area.content === 'none' ? null : { width: parseFloat(area.width), height: parseFloat(area.height) };
+    });
+    const width = Math.max(box.width, hit?.width ?? 0);
+    const height = Math.max(box.height, hit?.height ?? 0);
+    assert.ok(box.width >= 36 && box.height >= 36, `the switch is drawn ${box.width} by ${box.height}`);
+    assert.ok(width >= 44 && height >= 44, `the switch target is ${width} by ${height}`);
     assert.deepEqual(await overflow(page), []);
   });
 
