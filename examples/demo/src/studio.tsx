@@ -35,7 +35,6 @@ import {
   Grid,
   Heading,
   Icon,
-  Input,
   Kbd,
   LevelMeter,
   Popover,
@@ -427,11 +426,10 @@ function ControlsTab() {
         <Grid min="md" gap="lg">
           <FormField label="Command endpoint" help="Uses InputGroup with prefix and trailing icon button.">
             <InputGroup
+              defaultValue="api.suite.local/v1"
               start={<InputGroupText>https://</InputGroupText>}
               end={<InputGroupButton label="Copy endpoint" icon={<Icon name="copy" />} onClick={() => notify('Copied endpoint.')} />}
-            >
-              <Input defaultValue="api.suite.local/v1" aria-label="Endpoint host" />
-            </InputGroup>
+            />
           </FormField>
 
           <FormField label="Toolkit select">
