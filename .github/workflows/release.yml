@@ -1,0 +1,168 @@
+name: Release
+
+# A release at every merge of develop into main. What is project-specific is in .github/release.json, the version
+# reading in .github/scripts/release.mjs.
+#   1. the version is the one written in the version files: this workflow never writes or raises it (it changes only
+#      when the owner asks for it or approves it, see AGENTS.md);
+#   2. `npm run verify` runs on the project's runner (windows-latest unless release.json says otherwise);
+#   3. the tag <prefix><version> is set on the built commit and the GitHub Release of that version is replaced by this
+#      one, with the npm package, already built (acaprino-imago-<version>.tgz).
+# Nothing is published when verify fails. Run by hand (Actions, Run workflow) it only verifies, unless
+# "publish" is ticked.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (otherwise verify only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      runner: ${{ steps.plan.outputs.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        shell: pwsh
+        run: |
+          $config = Get-Content .github/release.json -Raw | ConvertFrom-Json
+          $runner = if ($config.runner) { $config.runner } else { 'windows-latest' }
+          "runner=$runner" >> $env:GITHUB_OUTPUT
+          Write-Host "Runner $runner"
+
+  release:
+    needs: plan
+    runs-on: ${{ needs.plan.outputs.runner }}
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+      # No incremental state: the cached target stays smaller and the same for the same inputs.
+      CARGO_INCREMENTAL: '0'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # The credentials stay: this job pushes the tag and publishes the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Version
+        id: version
+        run: |
+          $version = node .github/scripts/release.mjs current
+          if ($LASTEXITCODE) { exit 1 }
+          $tag = (node .github/scripts/release.mjs config tagPrefix) + $version
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "app=$(node .github/scripts/release.mjs config app)" >> $env:GITHUB_OUTPUT
+          Write-Host "$version ($tag)"
+
+      # rustup resolves and installs the channel, components and target in rust-toolchain.toml.
+      - name: Set up pinned Rust toolchain
+        run: rustup show active-toolchain
+
+      # The compiled dependencies are kept from release to release, and cargo compiles only what changed. A run on main
+      # reads only the caches main itself saved: the ones Verify saves on develop are not visible here. So this run
+      # restores and saves its own: the first release after this was added builds everything and saves it, the next ones
+      # start from it. It is saved by a run that succeeds, when none of the exact key exists.
+      # The key has two parts. The compiler: the image moves stable Rust from time to time, every artifact of the old one
+      # is then useless, and a key without it would still hit and never be saved again. The dependencies: the source and
+      # checksum lines of Cargo.lock, not the whole file.
+      - name: Cargo cache key
+        id: cargo-key
+        run: |
+          $info = rustc -vV
+          if ($LASTEXITCODE) { exit 1 }
+          $release = ($info | Select-String '^release: (\S+)').Matches[0].Groups[1].Value
+          $commit = ($info | Select-String '^commit-hash: (\w{9})').Matches[0].Groups[1].Value
+          $pins = Select-String -Path Cargo.lock -Pattern '^(source|checksum) = ' | ForEach-Object Line
+          $lock = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($pins -join "`n"))).Substring(0, 20).ToLower()
+          "toolchain=$release-$commit" >> $env:GITHUB_OUTPUT
+          "lock=$lock" >> $env:GITHUB_OUTPUT
+
+      - name: Restore the compiled Rust dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-release-${{ steps.cargo-key.outputs.toolchain }}-${{ steps.cargo-key.outputs.lock }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-release-${{ steps.cargo-key.outputs.toolchain }}-
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit 1 }
+
+      # The browser Playwright downloads is kept between runs, keyed on the version of playwright-core. The install below still
+      # runs: it finds the restored browser and downloads only what the folder lacks. It is saved right after the install and
+      # not at the end of the job, because the steps after it can be red, and a cache saved only by a green job would never be made.
+      - name: Restore the browser
+        id: browser
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/AppData/Local/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('node_modules/playwright-core/package.json') }}
+
+      - name: Install the browser
+        run: |
+          npx playwright install chromium
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Keep the browser
+        if: steps.browser.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/AppData/Local/ms-playwright
+          key: ${{ steps.browser.outputs.cache-primary-key }}
+
+      - name: Verify
+        run: |
+          npm run verify
+          if ($LASTEXITCODE) { exit 1 }
+
+      # The version does not change from one release to the next, so this build replaces the release and the tag of the
+      # same version.
+      - name: Tag and publish
+        if: env.PUBLISH == 'true'
+        run: |
+          $tag = '${{ steps.version.outputs.tag }}'
+          $repo = '${{ github.repository }}'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # The package of this version, as `npm run verify` packed and installed it.
+          npm pack --silent
+          if ($LASTEXITCODE) { exit 1 }
+          gh release view $tag --repo $repo *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release delete $tag --repo $repo --yes
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          git tag -f -a $tag -m "${{ steps.version.outputs.app }} ${{ steps.version.outputs.version }}"
+          git push --force origin "refs/tags/$tag"
+          if ($LASTEXITCODE) { exit 1 }
+          gh release create $tag "acaprino-imago-${{ steps.version.outputs.version }}.tgz" --repo $repo --verify-tag --title "${{ steps.version.outputs.app }} ${{ steps.version.outputs.version }}" --generate-notes
+          if ($LASTEXITCODE) { exit 1 }
