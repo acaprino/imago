@@ -1,19 +1,13 @@
-// UI Studio: executable showcase of Sigrid's look engine (live color picker, palette combos, tones, density, color match),
+// UI Studio: executable showcase of the shell's live colour (`useLook`: the app's one colour and its colour of attention, the whole
+// theme made again by Sigrid's engine as it is chosen),
 // controls, layouts and the semantic interaction bridge (`useCommand`, `useInteractionEvents`, `useInteractionCue`, R12 Z undo).
 // Zero classes, zero inline styles, zero stylesheets: every piece comes from `@acaprino/sigrid/*` and `@acaprino/imago`.
 import { useEffect, useRef, useState } from 'react';
 import {
   COLORS,
-  DENSITIES,
   useInteractionCue,
   useInteractionEvents,
-  type DensityId,
   type InteractionEvent,
-  type PalettePick,
-  type SpotKind,
-  type ThemeDef,
-  type ThemeScheme,
-  type ThemeTone,
 } from '@acaprino/sigrid';
 import {
   Avatar,
@@ -109,34 +103,15 @@ import {
 } from '@acaprino/sigrid/components';
 import { ContentSplit, Panel, SplitPane } from '@acaprino/sigrid/layout';
 import {
-  BaseColorChoice,
   ColorMatch,
-  DensityChoice,
-  PaletteComboChoice,
   SoundChoice,
-  TonePresetChoice,
   useCommand,
 } from '@acaprino/sigrid/assemblies';
-import { useNotify } from '@acaprino/imago';
-
-export type StudioLookState = {
-  customized: boolean;
-  accent: string;
-  palette: PalettePick | null;
-  tone: ThemeTone | null;
-  density: DensityId;
-};
+import { useLook, useNotify } from '@acaprino/imago';
 
 export type StudioProps = {
-  theme: ThemeDef;
-  look: StudioLookState;
   sound: boolean;
-  onAccent: (accent: string) => void;
-  onPalette: (palette: PalettePick | null) => void;
-  onTone: (tone: ThemeTone | null) => void;
-  onDensity: (density: DensityId) => void;
   onSound: (sound: boolean) => void;
-  onResetLook: () => void;
 };
 
 const SUITE_APPS: readonly { id: string; label: string; color: string }[] = [
@@ -151,36 +126,6 @@ const SUITE_APPS: readonly { id: string; label: string; color: string }[] = [
   // design-check-ignore-next-line color-value: Mukade suite accent preset
   { id: 'mukade', label: 'Mukade', color: '#674698' },
 ];
-
-const COMBO_TEXT = {
-  label: 'Palette distribution',
-  hint: 'How the chosen color is shared across ground, sidebar and accents.',
-  combos: {
-    clean: { name: 'Clean', note: 'Neutral surfaces, color only on focus and selection.' },
-    bold: { name: 'Bold', note: 'Stronger accent presence across active marks.' },
-    soft: { name: 'Soft', note: 'Gentle tinted surfaces with calm contrast.' },
-  },
-};
-
-const TONE_TEXT = {
-  label: 'Tone intensity',
-  hint: 'Moves accents and selection without touching neutral surfaces (R11).',
-  presets: {
-    calm: { name: 'Calm', note: 'Lower saturation for long focus sessions.' },
-    balanced: { name: 'Balanced', note: 'Suite default balance of contrast and calm.' },
-    vivid: { name: 'Vivid', note: 'Clearer guidance on primary marks and states.' },
-  },
-};
-
-const DENSITY_TEXT = {
-  label: 'Density',
-  hint: 'Control heights, padding and list rows; touch targets stay at least 44px.',
-  densities: {
-    compact: { name: 'Compact', note: '32px controls, 32px rows (suite default).' },
-    normal: { name: 'Normal', note: '36px controls, 40px rows.' },
-    large: { name: 'Large', note: '40px controls, 48px rows.' },
-  },
-};
 
 const SOUND_TEXT = {
   label: 'Interaction sounds',
@@ -223,108 +168,35 @@ const STUDIO_STEPS: readonly StepItem[] = [
 
 type StudioTab = 'look' | 'controls' | 'layouts' | 'events';
 
-function useDocumentScheme(): ThemeScheme {
-  const [scheme, setScheme] = useState<ThemeScheme>(() => (document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'));
-  useEffect(() => {
-    const read = () => setScheme(document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark');
-    const observer = new MutationObserver(read);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
-    return () => observer.disconnect();
-  }, []);
-  return scheme;
-}
-
-function LookTab({ theme, look, sound, onAccent, onPalette, onTone, onDensity, onSound, onResetLook }: StudioProps) {
-  const scheme = useDocumentScheme();
-  const [matchColor, setMatchColor] = useState(look.accent);
-  const [spot, setSpot] = useState<SpotKind | string | null>('balanced');
-
+function LookTab({ sound, onSound }: StudioProps) {
+  // The app's colour as the shell draws it now: a choice here changes it at once, in the whole window, through the shell.
+  const look = useLook();
   return (
     <Column gap="xl" width="page">
       <Split>
         <Column gap="xs">
-          <Heading level={3} size="section">Suite accent presets</Heading>
-          <Text variant="soft">Pick a suite app hue or choose any color below with the color picker.</Text>
+          <Heading level={3} size="section">The app's colour</Heading>
+          <Text variant="soft">An app gives one colour. Sigrid's engine makes the whole theme from it, in light and dark, with every contrast held: choose a colour of the suite or any other, and the window changes as you choose.</Text>
         </Column>
-        <Button variant="outline" disabled={!look.customized} onClick={onResetLook}>
+        <Button variant="outline" disabled={look.own} disabledReason="This is the app's own colour" onClick={look.reset}>
           <Icon name="undo" />
-          Reset to Imago look
+          Back to the app's colour
         </Button>
       </Split>
 
-      <Cluster>
-        {SUITE_APPS.map((preset) => (
-          <Button
-            key={preset.id}
-            variant="outline"
-            aria-pressed={!look.palette && look.accent.toLowerCase() === preset.color.toLowerCase()}
-            onClick={() => {
-              onAccent(preset.color);
-              setMatchColor(preset.color);
-            }}
-          >
-            <Dot color={preset.color} />
-            {preset.label}
-          </Button>
-        ))}
-      </Cluster>
-
-      <BaseColorChoice
-        palette={look.palette}
-        seed={look.accent}
-        onPalette={onPalette}
-        text={{
-          label: 'Live color picker',
-          hint: 'Select a Sigrid swatch or open the system color picker to recompute every token live.',
-          theme: "App's own accent",
-          picker: 'Custom color',
-        }}
+      <ColorMatch
+        colors={SUITE_APPS.map((preset) => ({ color: preset.color, label: preset.label }))}
+        color={look.accent}
+        spot={look.spot === undefined ? 'balanced' : look.spot === 'none' ? null : look.spot}
+        scheme={look.scheme}
+        onColor={(accent) => look.set({ accent })}
+        onSpot={(spot) => look.set({ spot: spot === null ? 'none' : spot })}
+        text={COLOR_MATCH_TEXT}
       />
-
-      <PaletteComboChoice
-        theme={theme}
-        scheme={scheme}
-        tone={look.tone}
-        palette={look.palette}
-        seed={look.accent}
-        onPalette={onPalette}
-        text={COMBO_TEXT}
-      />
-
-      <TonePresetChoice
-        theme={theme}
-        scheme={scheme}
-        palette={look.palette}
-        tone={look.tone}
-        onTone={onTone}
-        text={TONE_TEXT}
-      />
-
-      <DensityChoice
-        densities={DENSITIES}
-        chosen={look.density}
-        onDensity={(picked) => onDensity(picked.id as DensityId)}
-        text={DENSITY_TEXT}
-      />
-
-      <SoundChoice enabled={sound} onEnabled={onSound} text={SOUND_TEXT} />
 
       <Separator />
 
-      <Section title="Two-color harmony preview" level={3} icon={<Icon name="colors" />}>
-        <ColorMatch
-          colors={SUITE_APPS.map((preset) => ({ color: preset.color, label: preset.label }))}
-          color={matchColor}
-          spot={spot}
-          scheme={scheme}
-          onColor={(next) => {
-            setMatchColor(next);
-            onAccent(next);
-          }}
-          onSpot={setSpot}
-          text={COLOR_MATCH_TEXT}
-        />
-      </Section>
+      <SoundChoice enabled={sound} onEnabled={onSound} text={SOUND_TEXT} />
     </Column>
   );
 }
