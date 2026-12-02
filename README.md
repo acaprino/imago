@@ -6,7 +6,7 @@ and the identity and the icon of each. The components are Sigrid's. An app depen
 
 What exists: the React shell (`defineApp`, `startApp`, `AppWindow` and the rest of `@acaprino/imago`), the theme preset, the crate
 `imago-shell` (the native side of the window), the icons of the apps' executables, the check `imago-check`, and a demo app. The
-version is pinned to `1.0.0` in the manifests and changes only when the owner approves it; the release workflow reads it and never rewrites it.
+version goes up at every release (a patch, or a minor or major step by the pull request's label), written by the release workflow; a published version is never replaced.
 
 The design system Imago was up to 0.4.1 (CSS, string renderers, tokens, gallery) is gone; its removed names are listed in the table "Moving from 0.4.1" of [docs/using-imago.md](docs/using-imago.md).
 
