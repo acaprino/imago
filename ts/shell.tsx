@@ -6,6 +6,7 @@ import { Toasts, type ToastItem } from '@acaprino/sigrid/components';
 import { Icon, Text } from '@acaprino/sigrid/primitives';
 import { readHost, tauriApi, useZoom, type TauriErrorHandler } from '@acaprino/sigrid/tauri';
 import type { App } from './app.js';
+import { shellTheme } from './preset.js';
 import { useFocusFollowed } from './focus.js';
 import { SHELL_TONE } from './preset.js';
 import { SHELL_WORDS, type ShellWords } from './words.js';
@@ -66,6 +67,28 @@ export interface WindowHandle {
  */
 export type Glass = readonly [on: boolean, set: (on: boolean) => void];
 
+/**
+ * The app's colour, as it is drawn now, and how to change it while the app runs: the whole theme follows at once (Sigrid's
+ * engine computes it again from the one colour), in light and in dark. For a preview of colours, a settings page of the look,
+ * or the demo; the app's own colour is the one `defineApp` was given, and `reset` goes back to it. Not kept between starts.
+ */
+export interface Look {
+  /** The colour the theme is made from now, as `#rrggbb`. */
+  readonly accent: string;
+  /** The colour of attention named now: a kind, a colour, `none`, or absent for the one Sigrid works out. */
+  readonly spot: string | undefined;
+  /** The theme drawn now. */
+  readonly theme: ThemeDef;
+  /** The scheme drawn now: the person's light or dark, or the system's. */
+  readonly scheme: 'light' | 'dark';
+  /** Whether the colour and the colour of attention are the app's own (nothing changed them). */
+  readonly own: boolean;
+  /** Another colour, another colour of attention, or both; `spot: null` goes back to the one Sigrid works out. */
+  set(next: { accent?: string; spot?: string | null }): void;
+  /** Back to the app's own colour and colour of attention. */
+  reset(): void;
+}
+
 interface Shell {
   app: App;
   words: ShellWords;
@@ -73,6 +96,7 @@ interface Shell {
   notices: Notices;
   window: WindowHandle;
   glass: Glass;
+  look: Look;
   /** The scheme drawn now: the person's light or dark, or the system's for the system's look. */
   scheme: 'light' | 'dark';
   /** A call to the window that failed: one the person asked for is said to them, the others are written in the console. */
@@ -99,19 +123,25 @@ export const useWindow = (): WindowHandle => useShell().window;
 /** Whether the window is glass, and how to change it, for an app's settings. In a browser it is off. */
 export const useGlass = (): Glass => useShell().glass;
 
+/** The app's colour as it is drawn now, and how to change it live: the whole theme follows. */
+export const useLook = (): Look => useShell().look;
+
 // The theme of an app as glass, or as clear for a secondary window: one object for each app and material, so that the theme is put
 // again only when the material changes.
-const materials = { glass: new WeakMap<App, ThemeDef>(), clear: new WeakMap<App, ThemeDef>() };
-const themeOf = (app: App, glass: boolean, secondary: boolean): ThemeDef => {
+const materials = { glass: new WeakMap<ThemeDef, ThemeDef>(), clear: new WeakMap<ThemeDef, ThemeDef>() };
+const themeOf = (base: ThemeDef, glass: boolean, secondary: boolean): ThemeDef => {
   const material = secondary ? 'clear' : glass ? 'glass' : null;
-  if (!material) return app.theme;
-  let theme = materials[material].get(app);
-  if (!theme) materials[material].set(app, (theme = { ...app.theme, material }));
+  if (!material) return base;
+  let theme = materials[material].get(base);
+  if (!theme) materials[material].set(base, (theme = { ...base, material }));
   return theme;
 };
 
-/** The app's look, as glass, or as clear in a secondary window, and the key its light, dark or system's choice is kept under. */
-export const lookOf = (app: App, glass = false, secondary = false): SchemeCommandsOptions => ({ theme: themeOf(app, glass, secondary), tone: SHELL_TONE, storageKey: app.storage.scheme });
+/**
+ * The app's look, as glass, or as clear in a secondary window, and the key its light, dark or system's choice is kept under.
+ * `theme` is the one drawn now (`useLook`); absent, the app's own.
+ */
+export const lookOf = (app: App, glass = false, secondary = false, theme: ThemeDef = app.theme): SchemeCommandsOptions => ({ theme: themeOf(theme, glass, secondary), tone: SHELL_TONE, storageKey: app.storage.scheme });
 
 const PLUGIN = 'plugin:imago-shell|';
 const READY_FALLBACK_MS = 250;
@@ -181,6 +211,24 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
   const [glass, setGlass] = useState(own && kept.glass === true);
   const [scheme, setScheme] = useState<'light' | 'dark'>(() => (document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'));
   const [items, setItems] = useState<Notice[]>([]);
+  // The colour drawn now: the app's own until something changes it (`useLook`). The theme is made again only when it changes.
+  const [colour, setColour] = useState<{ accent: string; spot: string | undefined }>(() => ({ accent: app.accent, spot: app.spot }));
+  const theme = useMemo(
+    () => (colour.accent === app.accent && colour.spot === app.spot ? app.theme : shellTheme({ id: app.id, name: app.name, accent: colour.accent, spot: colour.spot })),
+    [app, colour],
+  );
+  const look = useMemo<Look>(() => ({
+    accent: colour.accent,
+    spot: colour.spot,
+    theme,
+    scheme,
+    own: colour.accent === app.accent && colour.spot === app.spot,
+    set: (next) => setColour((now) => ({
+      accent: next.accent !== undefined && /^#[0-9a-f]{6}$/i.test(next.accent) ? next.accent.toLowerCase() : now.accent,
+      spot: next.spot === undefined ? now.spot : next.spot === null ? undefined : next.spot,
+    })),
+    reset: () => setColour({ accent: app.accent, spot: app.spot }),
+  }), [app, colour, theme, scheme]);
   const [said, setSaid] = useState<readonly Said[]>([]);
   const pressed = useRef(new Map<string, () => void>());
   const [title, setTitle] = useState<string | null>(null);
@@ -237,10 +285,11 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
       app, words, notify, scheme,
       notices: { items: said, unread: said.filter(({ unread }) => unread).length, read, clear },
       glass: [glass, (on) => { if (own) setGlass(on); }],
+      look,
       window: window_,
       failed,
     };
-  }, [app, own, words, glass, notify, said, read, clear, failed, window_, scheme]);
+  }, [app, own, words, glass, look, notify, said, read, clear, failed, window_, scheme]);
 
   useFocusFollowed();
   useDesktopGuard(inWindow && released, { ownKeysIn: app.ownKeysIn });
@@ -297,7 +346,7 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
       {app.keepNotices ? <Text as="div" srOnly role="status">{said[0] ? <Text key={said[0].id}>{said[0].text}</Text> : null}</Text> : null}
       {/* After the app, so that its commands come after the app's in the palette. */}
       {secondary ? null : <UndoBridge notify={notify} dismiss={dismissSaid} />}
-      <Look app={app} own={own} secondary={secondary} untold={kept.untold} glass={glass} drawn={setScheme} />
+      <LookApplied app={app} theme={theme} own={own} secondary={secondary} untold={kept.untold} glass={glass} drawn={setScheme} />
       {own ? <GlassCommand /> : null}
       {own ? <GlassTold glass={glass} /> : null}
       <Toasts items={items} durationMs={NOTICE_MS} onDismiss={(id) => setItems((now) => now.filter((item) => item.id !== id))} />
@@ -321,8 +370,8 @@ function UndoBridge({ notify, dismiss }: { notify: Notify; dismiss: (said: strin
  * Light, dark and the system's look as commands, and the window told of the choice and of the scheme drawn, when either changes;
  * one that did not say what it keeps is told nothing until the person chooses, so that its own is not written over.
  */
-function Look({ app, own, secondary, untold, glass, drawn }: { app: App; own: boolean; secondary: boolean; untold: boolean; glass: boolean; drawn: (scheme: 'light' | 'dark') => void }) {
-  const { choice, scheme } = useSchemeCommands(lookOf(app, glass, secondary));
+function LookApplied({ app, theme, own, secondary, untold, glass, drawn }: { app: App; theme: ThemeDef; own: boolean; secondary: boolean; untold: boolean; glass: boolean; drawn: (scheme: 'light' | 'dark') => void }) {
+  const { choice, scheme } = useSchemeCommands(lookOf(app, glass, secondary, theme));
   useEffect(() => drawn(scheme), [drawn, scheme]);
   const unchosen = useRef(untold ? choice : null);
   useEffect(() => {

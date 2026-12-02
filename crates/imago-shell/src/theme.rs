@@ -29,13 +29,13 @@ const CLEAR: Color = Color(0, 0, 0, 0);
 /// The narrowest window of the suite. A `minWidth` of 500 is what gives the window its snap zones.
 const MIN_WIDTH: f64 = 500.0;
 
-/// The ground the page of the suite draws in dark, for [`Material::Opaque`]. `ts/preset.ts` states
-/// it too.
-pub const DARK_GROUND: Color = Color(0x12, 0x16, 0x1E, 255);
+/// The ground the page of the suite draws in dark, for [`Material::Opaque`]: the sidebar Sigrid's
+/// engine makes from `ts/preset.ts` (a test of the package keeps the two equal).
+pub const DARK_GROUND: Color = Color(0x10, 0x15, 0x1E, 255);
 
-/// The ground the page of the suite draws in light, for [`Material::Opaque`]. `ts/preset.ts` states
-/// it too.
-pub const LIGHT_GROUND: Color = Color(0xF6, 0xF7, 0xF9, 255);
+/// The ground the page of the suite draws in light, for [`Material::Opaque`]: the sidebar Sigrid's
+/// engine makes from `ts/preset.ts` (a test of the package keeps the two equal).
+pub const LIGHT_GROUND: Color = Color(0xF2, 0xF3, 0xF6, 255);
 
 /// What wry passes to WebView2 for a window that gives no arguments of its own, when Tauri builds
 /// it: a window that gives some replaces them all.

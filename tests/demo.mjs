@@ -239,12 +239,12 @@ try {
         ground: color('app-shell'), sheet: color('app-shell-work'),
       };
     });
-    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: 'strong', density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], commands: ['rgb(42, 50, 64)', 'rgb(154, 165, 184)'], control: '32px', radius: ['6px', '10px'], ground: 'rgb(18, 22, 30)', sheet: 'rgb(26, 32, 44)' });
+    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: 'strong', density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], commands: ['rgb(48, 53, 64)', 'rgb(143, 149, 161)'], control: '32px', radius: ['6px', '10px'], ground: 'rgb(16, 21, 30)', sheet: 'rgb(25, 30, 40)' });
   });
 
   await onPage('the light look: its ground and its sheet', { scheme: 'light', system: 'dark' }, async (page) => {
     const color = (slot) => page.evaluate((name) => getComputedStyle(document.querySelector(`[data-slot="${name}"]`)).backgroundColor, slot);
-    assert.deepEqual([await color('app-shell'), await color('app-shell-work')], ['rgb(246, 247, 249)', 'rgb(255, 255, 255)']);
+    assert.deepEqual([await color('app-shell'), await color('app-shell-work')], ['rgb(242, 243, 246)', 'rgb(250, 251, 254)']);
   });
 
   await onPage('the palette: the views and the look, and the choice is kept', { system: 'dark' }, async (page) => {
@@ -886,7 +886,7 @@ try {
     await page.waitForFunction(() => window.calls.some(([name]) => name === 'plugin:imago-shell|set_glass'));
     assert.deepEqual(await glassCalls(page), [{ glass: true }]);
     // The levels of the suite: what floats takes its glass too, and the ground is the one stated.
-    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.float, getComputedStyle(document.body).backgroundColor]), ['glass', 'rgba(12, 17, 29, 0.8)']);
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.float, getComputedStyle(document.body).backgroundColor]), ['glass', 'rgba(10, 14, 23, 0.8)']);
     await shot(page, 'window-glass');
     assert.equal(await (await glassOption(page)).getAttribute('aria-checked'), 'true');
     await page.keyboard.press('Escape');
@@ -976,23 +976,25 @@ try {
     });
   }
 
-  await onPage('UI Studio live color picker, density and interaction bridge Z undo work end to end', { width: 1440, scheme: 'dark' }, async (page) => {
+  await onPage('UI Studio: the app colour live, sounds and the interaction bridge Z undo work end to end', { width: 1440, scheme: 'dark' }, async (page) => {
     await page.keyboard.press('Control+Shift+U');
     await page.getByRole('tablist', { name: 'Studio sections' }).waitFor();
 
-    // Live color picker: suite preset and custom color picker update theme tokens, then reset restores Imago's look.
+    // The app's colour, live through the shell (`useLook`): a colour of the suite and one of the person's own make the whole
+    // theme again at once; going back restores the app's own.
     const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim());
     const before = await primary();
-    await page.getByRole('button', { name: 'Xiox' }).click();
+    const back = page.getByRole('button', { name: "Back to the app's colour" });
+    assert.equal(await back.getAttribute('aria-disabled'), 'true', 'the app\'s own colour has nothing to go back to');
+    // A swatch's own input is hidden: the person presses the swatch, which is its label.
+    await page.locator('label', { has: page.getByRole('radio', { name: 'Xiox' }) }).click();
     await page.waitForFunction((prev) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() !== prev, before);
     const xiox = await primary();
-    const picker = page.getByLabel('Custom color');
+    const picker = page.getByLabel('Theme color: Pick any color');
     await picker.fill('#2e8b57');
     await picker.dispatchEvent('input');
     await picker.dispatchEvent('change');
     await page.waitForFunction((prev) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() !== prev, xiox);
-    await page.getByRole('radio', { name: /Normal/ }).click();
-    await page.waitForFunction(() => document.documentElement.dataset.density === 'normal');
 
     // Opt-in procedural interaction sounds (`SoundChoice` + `InteractionSound`): toggles cleanly with keyboard Space and survives visual look reset.
     const soundSwitch = page.getByRole('switch', { name: 'Interaction sounds' });
@@ -1001,7 +1003,7 @@ try {
     await page.keyboard.press('Space');
     assert.equal(await soundSwitch.isChecked(), true);
 
-    await page.getByRole('button', { name: 'Reset to Imago look' }).click();
+    await back.click();
     await page.waitForFunction((want) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() === want && document.documentElement.dataset.density === 'compact', before);
     assert.equal(await soundSwitch.isChecked(), true, 'resetting visual look must not turn off interaction sounds');
     await soundSwitch.focus();
