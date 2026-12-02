@@ -12,6 +12,13 @@ export interface AppDefinition {
   lang: string;
   /** Its one colour, as `#rrggbb`. It gives the app its hue; the theme is the suite's, light and dark. */
   accent: string;
+  /**
+   * Its colour of attention: the second colour, for what asks for attention now and is neither the action nor a status
+   * (what is not read yet, what is due today). Sigrid's engine works it out from the accent by its place on the colour
+   * wheel and holds its contrast: `quiet` (a neighbour), `balanced` (the split complement), `loud` (the complement), a
+   * colour of the app's own as `#rrggbb`, or `none` for an app of one colour. Absent: `balanced`.
+   */
+  spot?: 'quiet' | 'balanced' | 'loud' | 'none' | (string & {});
   /** The words in its language: Sigrid's, and the shell's. Absent: English. */
   words?: { sigrid?: WordsOverride; shell?: Partial<ShellWords> };
   /** The keys of the browser's storage for the scheme (light, dark or the system's), for the zoom and for the collapsed sidebar. */
@@ -38,6 +45,7 @@ export interface App extends AppDefinition {
 /** The definition of an app, checked, with its theme. */
 export function defineApp(app: AppDefinition): App {
   if (!/^#[0-9a-f]{6}$/i.test(app.accent)) throw new Error(`the accent of ${app.id} is ${app.accent}, not a colour as #rrggbb`);
+  if (app.spot !== undefined && !/^(quiet|balanced|loud|none|#[0-9a-f]{6})$/i.test(app.spot)) throw new Error(`the spot of ${app.id} is ${app.spot}, not quiet, balanced, loud, none or a colour as #rrggbb`);
   if (app.ownKeysIn !== undefined && !app.ownKeysIn.trim()) throw new Error(`ownKeysIn of ${app.id} is empty: give a selector, or leave it out`);
   return { ...app, theme: shellTheme(app) };
 }

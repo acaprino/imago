@@ -70,9 +70,11 @@ export function accentsOf(accent: string): { hue: number; dark: string; light: s
 }
 
 /** The theme of an app. */
-export function shellTheme({ id, name, accent }: { id: string; name: string; accent: string }): ThemeDef {
+export function shellTheme({ id, name, accent, spot }: { id: string; name: string; accent: string; spot?: string | undefined }): ThemeDef {
   const { hue, dark, light } = accentsOf(accent);
   return {
+    // The colour of attention is Sigrid's to work out from the accent; an app only names which, or gives its own.
+    ...(spot === undefined ? {} : { spot: spot.toLowerCase() }),
     // The hue of the grays is that of the surfaces below: the engine gives it to a ground that has almost no colour of its own.
     id, label: name, hue: 264, chroma: 0, accent: [0.12, hue], sidebar: 'tenue', palette: 'crisp',
     ...HOOKS,

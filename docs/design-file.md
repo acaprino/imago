@@ -92,6 +92,10 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
 
 - An app gives one colour. It is its hue: the accent is that hue at the suite's lightness and saturation, one for dark and one
   for light. An app writes no other colour, size, radius or space.
+- A second colour, the spot, marks what asks for attention now and is neither the action nor a status (what is not read yet,
+  what is due today). No app computes it: Sigrid's engine works it out from the accent by its place on the colour wheel, the
+  split complement, and holds its contrast in both schemes. An app may name another with `spot` (`quiet`, `loud`, a colour
+  of its own as `#rrggbb`), or `none` to stay with one colour.
 - Two planes: the ground, which carries the title bar and the sidebar, and one sheet laid on it.
 
 | | Dark | Light |

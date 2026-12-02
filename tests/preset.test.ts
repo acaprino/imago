@@ -62,7 +62,8 @@ describe('what the preset states', () => {
       test(`${id}, ${scheme}: the engine keeps every stated colour as it is written`, () => {
         const { colors, attributes, corrected } = tokensFor(shellTheme({ id, name: id, accent: light }), scheme, SHELL_TONE);
         const stated = theme.surfaces![scheme];
-        assert.deepEqual(corrected, []);
+        // The spot is not stated: Sigrid's engine works it out from the accent, and may move it to hold its contrast.
+        assert.deepEqual(corrected.filter((role) => !role.startsWith('spot')), []);
         assert.equal(attributes['data-keys'], 'boxed');
         assert.equal(attributes['data-controls'], 'strong');
         assert.equal(attributes['data-tabs'], 'bold');
@@ -114,4 +115,18 @@ describe('contrast', () => {
       });
     }
   }
+});
+
+describe('the spot', () => {
+  test('an app that names none leaves it to the engine, and one that names it hands it on as written', () => {
+    assert.equal('spot' in shellTheme({ id: 'muro', name: 'Muro', accent: '#00714f' }), false);
+    assert.equal(shellTheme({ id: 'muro', name: 'Muro', accent: '#00714f', spot: 'loud' }).spot, 'loud');
+    assert.equal(shellTheme({ id: 'muro', name: 'Muro', accent: '#00714f', spot: '#FF8A00' }).spot, '#ff8a00');
+  });
+
+  test('defineApp refuses a spot that is neither a kind nor a colour', () => {
+    const app = { id: 'muro', name: 'Muro', lang: 'en', accent: '#00714f', storage: { scheme: 's', zoom: 'z', sidebar: 'b' } };
+    assert.equal(defineApp({ ...app, spot: 'none' }).theme.spot, 'none');
+    assert.throws(() => defineApp({ ...app, spot: 'orange' }), /spot of muro/);
+  });
 });
