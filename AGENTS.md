@@ -18,6 +18,10 @@ tokens, up to v0.4.1, are gone: the look and the components are Sigrid's.
 - The version is pinned to `1.0.0` (`package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`) and changes only
   when the owner asks for it or approves it explicitly: the workflow never writes or raises a version. Never create
   release tags by hand.
+- A release of Sigrid or Imago reaches `develop` through `.github/workflows/suite.yml` (the same file in Imago, Mukade,
+  Xiox, Muro, Daodan and Chrysalis, with `.github/scripts/suite.mjs`): every day, or with `gh workflow run suite.yml`, it
+  writes again the lockfile entries of their tarballs and the commit of `imago-shell`, commits them to `develop` and starts
+  the checks `.github/suite.json` names. A lockfile is never refreshed by an install on the owner's computer.
 
 ## Working on the package
 
