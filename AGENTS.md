@@ -13,15 +13,16 @@ tokens, up to v0.4.1, are gone: the look and the components are Sigrid's.
 - A release is the pull request `develop` → `main`, opened and merged by the owner only when the Verify run on `develop`'s
   tip is green: every merge into `main` is a release (`.github/workflows/release.yml`). `npm run verify` is the build, on
   Windows; the tag `v<version>` and the GitHub Release (no installer; its one asset is the npm package,
-  `acaprino-imago-<version>.tgz`) are published, replacing the tag and release of the same version. Nothing is published when
-  `npm run verify` fails.
-- The version is pinned to `1.0.0` (`package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`) and changes only
-  when the owner asks for it or approves it explicitly: the workflow never writes or raises a version. Never create
+  `acaprino-imago-<version>.tgz`) are published. Nothing is published when `npm run verify` fails.
+- Every release has a version of its own (the owner, 2026-12-02: a version names one content). The workflow raises it by a
+  patch, or by a minor or major step when the pull request has the label `release:minor` or `release:major`, writes it in
+  `package.json`, `package-lock.json`, `Cargo.toml` and `Cargo.lock` on `main`, tags `v<version>` and brings `main` back
+  into `develop`. A published version is never replaced and its tag never moves. Never change the version or create
   release tags by hand.
 - A release of Sigrid or Imago reaches `develop` through `.github/workflows/suite.yml` (the same file in Imago, Mukade,
   Xiox, Muro, Daodan and Chrysalis, with `.github/scripts/suite.mjs`): every day, or with `gh workflow run suite.yml`, it
-  writes again the lockfile entries of their tarballs and the commit of `imago-shell`, commits them to `develop` and starts
-  the checks `.github/suite.json` names. A lockfile is never refreshed by an install on the owner's computer.
+  moves the pins to their latest releases (the tarball addresses and their lockfile entries, the tag of `imago-shell` and
+  its commit), commits them to `develop` and starts the checks `.github/suite.json` names. A lockfile is never refreshed by an install on the owner's computer.
 
 ## Working on the package
 
