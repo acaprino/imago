@@ -612,8 +612,8 @@ mod tests {
             let [_, red, green, blue] = hex.to_be_bytes();
             Color(red, green, blue, (percent / 100.0 * 255.0).round() as u8)
         };
-        assert_eq!(acrylic_tint(Theme::Dark), ground(0x12161E, 80.0));
-        assert_eq!(acrylic_tint(Theme::Light), ground(0xF6F7F9, 88.0));
+        assert_eq!(acrylic_tint(Theme::Dark), ground(0x10151E, 80.0));
+        assert_eq!(acrylic_tint(Theme::Light), ground(0xF2F3F6, 88.0));
     }
 
     #[test]
