@@ -1,6 +1,6 @@
 // The look of the suite, after Xiox: a theme of Sigrid's engine, made from the one colour of an app. Imago computes no colour:
 // it names the suite's choices (the ground's hue, the corners, the keys, the borders, the tabs) and Sigrid does the rest.
-import { applyDensity, applyFont, colorTheme, SYSTEM_FONT, type MotionFeel, type ThemeDef, type ThemeTone } from '@acaprino/sigrid';
+import { applyDensity, applyFont, colorTheme, SYSTEM_FONT, type ThemeDef, type ThemeTone } from '@acaprino/sigrid';
 
 // What the suite asks of Sigrid by name, beside its colours. Each is a choice Sigrid leaves off: the theme's own here, then
 // the tone, then what is put on the page.
@@ -17,7 +17,7 @@ const HOOKS = {
 export const SHELL_TONE: ThemeTone = { intensity: 'theme', light: 'theme' };
 
 /** How the suite moves: Xiox's times, 180 ms for the line under a view, and of Sigrid's curves the nearest to that line's. */
-export const SHELL_MOTION: MotionFeel = { ease: 'fluent', pace: 0.9 };
+export const SHELL_MOTION = { ease: 'fluent', pace: 0.9, settings: { preset: 'calm' } } as const;
 
 /** Puts on the page what is not the theme's. The bold tabs are at 700, which the system's font has and Sigrid's do not. */
 export function dress(root: HTMLElement): void {

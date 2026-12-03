@@ -142,6 +142,11 @@ const palette = async (page, text) => {
   await page.getByRole('dialog').waitFor();
   await page.keyboard.type(text);
 };
+// The palette describes the command's state independently of the highlighted row.
+const optionDescription = (option) => option.evaluate((element) => {
+  const id = element.getAttribute('aria-describedby');
+  return id ? element.ownerDocument.getElementById(id)?.textContent ?? null : null;
+});
 /** The region of the frame that has the focus. */
 const region = (page) => page.evaluate(() => {
   const at = document.activeElement;
@@ -239,7 +244,7 @@ try {
         ground: color('app-shell'), sheet: color('app-shell-work'),
       };
     });
-    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: 'strong', density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], commands: ['rgb(48, 53, 64)', 'rgb(143, 149, 161)'], control: '32px', radius: ['6px', '10px'], ground: 'rgb(16, 21, 30)', sheet: 'rgb(25, 30, 40)' });
+    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: 'strong', density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], commands: ['rgb(48, 53, 64)', 'rgb(152, 159, 171)'], control: '32px', radius: ['6px', '10px'], ground: 'rgb(16, 21, 30)', sheet: 'rgb(25, 30, 40)' });
   });
 
   await onPage('the light look: its ground and its sheet', { scheme: 'light', system: 'dark' }, async (page) => {
@@ -375,11 +380,11 @@ try {
     await is(true, 'after a press');
 
     const open_ = await row('expand');
-    assert.equal(await open_.getAttribute('aria-checked'), 'true');
+    assert.equal(await optionDescription(open_), 'Checked');
     await page.keyboard.press('Enter');
     await is(false, 'after the command');
     const collapse = await row('collapse');
-    assert.equal(await collapse.getAttribute('aria-checked'), 'false');
+    assert.equal(await optionDescription(collapse), 'Unchecked');
     await page.keyboard.press('Enter');
     await is(true, 'after the command again');
     await page.reload();
@@ -843,7 +848,7 @@ try {
     await page.waitForFunction(() => document.documentElement.dataset.scheme === 'light');
     assert.equal(await kept(page), 'light');
     await palette(page, 'theme');
-    assert.equal(await page.getByRole('option').filter({ hasText: 'Light theme' }).getAttribute('aria-checked'), 'true', 'the palette shows the choice');
+    assert.equal(await optionDescription(page.getByRole('option').filter({ hasText: 'Light theme' })), 'Checked', 'the palette shows the choice');
   });
 
   await onPage('the switch is as big as a finger needs', { width: 500, touch: true }, async (page) => {
@@ -880,7 +885,7 @@ try {
     assert.ok(log.indexOf('plugin:imago-shell|kept_glass answered') < log.indexOf('plugin:imago-shell|ready'), 'the window says its glass before the page is drawn');
     assert.deepEqual([await glassCalls(page), await material(page)], [[], null], 'a window that is not glass is told nothing at the start');
     const option = await glassOption(page);
-    assert.equal(await option.getAttribute('aria-checked'), 'false');
+    assert.equal(await optionDescription(option), 'Unchecked');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.documentElement.dataset.material === 'glass');
     await page.waitForFunction(() => window.calls.some(([name]) => name === 'plugin:imago-shell|set_glass'));
@@ -888,7 +893,7 @@ try {
     // The levels of the suite: what floats takes its glass too, and the ground is the one stated.
     assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.float, getComputedStyle(document.body).backgroundColor]), ['glass', 'rgba(10, 14, 23, 0.8)']);
     await shot(page, 'window-glass');
-    assert.equal(await (await glassOption(page)).getAttribute('aria-checked'), 'true');
+    assert.equal(await optionDescription(await glassOption(page)), 'Checked');
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'hidden' });
     // A theme chosen under glass keeps it.
@@ -911,7 +916,7 @@ try {
     await drawn(page);
     assert.equal(await material(page), 'glass');
     assert.deepEqual(await glassCalls(page), []);
-    assert.equal(await (await glassOption(page)).getAttribute('aria-checked'), 'true');
+    assert.equal(await optionDescription(await glassOption(page)), 'Checked');
   });
 
   await onPage('a window that does not say whether it is glass draws the page without it', { own: true, refused: ['plugin:imago-shell|kept_glass'], expected: 'kept_glass' }, async (page) => {
