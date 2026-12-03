@@ -25,9 +25,9 @@ test('the version is major.minor.patch', () => {
 
 test('Sigrid, React and the API of Tauri are peers, and the Sigrid the package is built with is one the peer allows', () => {
   const { peerDependencies, devDependencies } = manifest();
-  assert.deepEqual(peerDependencies, { '@acaprino/sigrid': '^1.0.0', '@tauri-apps/api': '^2.0.0', react: '^19.0.0', 'react-dom': '^19.0.0' });
-  const match = /\/download\/v1\.(\d+)\.(\d+)\/acaprino-sigrid-1\.\1\.\2\.tgz$/.exec(devDependencies['@acaprino/sigrid']);
-  assert.ok(match, devDependencies['@acaprino/sigrid']);
+  const sigridVersion = '0.0.2';
+  assert.deepEqual(peerDependencies, { '@acaprino/sigrid': `^${sigridVersion}`, '@tauri-apps/api': '^2.0.0', react: '^19.0.0', 'react-dom': '^19.0.0' });
+  assert.equal(devDependencies['@acaprino/sigrid'], `https://github.com/acaprino/sigrid/releases/download/v${sigridVersion}/acaprino-sigrid-${sigridVersion}.tgz`);
 });
 
 test('Node loads the root entry with no browser, and defineApp gives back what it is given, with the theme', () => {

@@ -82,13 +82,23 @@ async function onPage(name, { width = 1440, scheme, system = 'light', own = fals
   const scripts = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error' && !(expected && message.text().includes(expected))) problems.push(message.text()); });
-  page.on('requestfailed', (request) => problems.push(`${request.url()} failed`));
+  page.on('requestfailed', (request) => problems.push(`${request.url()} failed: ${request.failure()?.errorText ?? 'unknown error'}`));
   page.on('request', (request) => { if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname); });
   if (scheme) await page.addInitScript((value) => { if (!localStorage.getItem('imago.scheme')) localStorage.setItem('imago.scheme', value); }, scheme);
   if (own) await page.addInitScript(fakeWindow, { kept, glass, refused });
-  try {
+  const load = async () => {
     await page.goto(url);
     await page.waitForSelector('[data-slot="app-shell"]');
+  };
+  try {
+    await load().catch(async (error) => {
+      // The Windows runner can lose a localhost request before the app starts. Retry that load once.
+      if (problems.length === 0 || !problems.every((problem) => problem.includes('net::ERR_NO_BUFFER_SPACE'))) throw error;
+      console.log(`retry   ${name}: Chromium ran out of network buffers`);
+      problems.length = 0;
+      scripts.length = 0;
+      await load();
+    });
     await page.evaluate(() => document.fonts.ready);
     await look(page, scripts);
     assert.deepEqual(problems, []);
@@ -142,6 +152,11 @@ const palette = async (page, text) => {
   await page.getByRole('dialog').waitFor();
   await page.keyboard.type(text);
 };
+// The palette describes the command's state independently of the highlighted row.
+const optionDescription = (option) => option.evaluate((element) => {
+  const id = element.getAttribute('aria-describedby');
+  return id ? element.ownerDocument.getElementById(id)?.textContent ?? null : null;
+});
 /** The region of the frame that has the focus. */
 const region = (page) => page.evaluate(() => {
   const at = document.activeElement;
@@ -239,7 +254,7 @@ try {
         ground: color('app-shell'), sheet: color('app-shell-work'),
       };
     });
-    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: 'strong', density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], commands: ['rgb(48, 53, 64)', 'rgb(143, 149, 161)'], control: '32px', radius: ['6px', '10px'], ground: 'rgb(16, 21, 30)', sheet: 'rgb(25, 30, 40)' });
+    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: 'strong', density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], commands: ['rgb(48, 53, 64)', 'rgb(152, 159, 171)'], control: '32px', radius: ['6px', '10px'], ground: 'rgb(16, 21, 30)', sheet: 'rgb(25, 30, 40)' });
   });
 
   await onPage('the light look: its ground and its sheet', { scheme: 'light', system: 'dark' }, async (page) => {
@@ -375,11 +390,11 @@ try {
     await is(true, 'after a press');
 
     const open_ = await row('expand');
-    assert.equal(await open_.getAttribute('aria-checked'), 'true');
+    assert.equal(await optionDescription(open_), 'Checked');
     await page.keyboard.press('Enter');
     await is(false, 'after the command');
     const collapse = await row('collapse');
-    assert.equal(await collapse.getAttribute('aria-checked'), 'false');
+    assert.equal(await optionDescription(collapse), 'Unchecked');
     await page.keyboard.press('Enter');
     await is(true, 'after the command again');
     await page.reload();
@@ -843,7 +858,7 @@ try {
     await page.waitForFunction(() => document.documentElement.dataset.scheme === 'light');
     assert.equal(await kept(page), 'light');
     await palette(page, 'theme');
-    assert.equal(await page.getByRole('option').filter({ hasText: 'Light theme' }).getAttribute('aria-checked'), 'true', 'the palette shows the choice');
+    assert.equal(await optionDescription(page.getByRole('option').filter({ hasText: 'Light theme' })), 'Checked', 'the palette shows the choice');
   });
 
   await onPage('the switch is as big as a finger needs', { width: 500, touch: true }, async (page) => {
@@ -880,7 +895,7 @@ try {
     assert.ok(log.indexOf('plugin:imago-shell|kept_glass answered') < log.indexOf('plugin:imago-shell|ready'), 'the window says its glass before the page is drawn');
     assert.deepEqual([await glassCalls(page), await material(page)], [[], null], 'a window that is not glass is told nothing at the start');
     const option = await glassOption(page);
-    assert.equal(await option.getAttribute('aria-checked'), 'false');
+    assert.equal(await optionDescription(option), 'Unchecked');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.documentElement.dataset.material === 'glass');
     await page.waitForFunction(() => window.calls.some(([name]) => name === 'plugin:imago-shell|set_glass'));
@@ -888,7 +903,7 @@ try {
     // The levels of the suite: what floats takes its glass too, and the ground is the one stated.
     assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.float, getComputedStyle(document.body).backgroundColor]), ['glass', 'rgba(10, 14, 23, 0.8)']);
     await shot(page, 'window-glass');
-    assert.equal(await (await glassOption(page)).getAttribute('aria-checked'), 'true');
+    assert.equal(await optionDescription(await glassOption(page)), 'Checked');
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'hidden' });
     // A theme chosen under glass keeps it.
@@ -911,7 +926,7 @@ try {
     await drawn(page);
     assert.equal(await material(page), 'glass');
     assert.deepEqual(await glassCalls(page), []);
-    assert.equal(await (await glassOption(page)).getAttribute('aria-checked'), 'true');
+    assert.equal(await optionDescription(await glassOption(page)), 'Checked');
   });
 
   await onPage('a window that does not say whether it is glass draws the page without it', { own: true, refused: ['plugin:imago-shell|kept_glass'], expected: 'kept_glass' }, async (page) => {
@@ -962,18 +977,20 @@ try {
     await context.close();
   }
 
-  // UI Studio: all 4 tabs (Look & live color picker, Controls, Layouts, Events & R12 Z undo), zero overflow at phone and desktop.
-  for (const width of [340, 1440]) {
-    await onPage(`UI Studio tabs have no overflow at ${width}`, { width, scheme: 'dark' }, async (page) => {
-      await page.locator('[data-slot="title-bar"]').getByRole('button', { name: 'UI Studio' }).click();
-      await page.getByRole('tablist', { name: 'Studio sections' }).waitFor();
-      for (const tabName of ['Look', 'Controls', 'Layouts', 'Events']) {
-        await page.getByRole('tab', { name: tabName }).click();
-        await still(page);
-        if (width === 1440) await shot(page, `studio-${tabName.toLowerCase()}-dark`);
-        assert.deepEqual(await overflow(page), [], `studio ${tabName} at ${width}: overflow`);
-      }
-    });
+  // The Studio tabs fit at every frame width in both schemes.
+  for (const chosen of ['dark', 'light']) {
+    for (const width of WIDTHS) {
+      await onPage(`UI Studio tabs have no overflow at ${width}, ${chosen}`, { width, scheme: chosen }, async (page) => {
+        await page.locator('[data-slot="title-bar"]').getByRole('button', { name: 'UI Studio' }).click();
+        await page.getByRole('tablist', { name: 'Studio sections' }).waitFor();
+        for (const tabName of ['Look', 'Controls', 'Layouts', 'Events']) {
+          await page.getByRole('tab', { name: tabName }).click();
+          await still(page);
+          if (width === 1440) await shot(page, `studio-${tabName.toLowerCase()}-${chosen}`);
+          assert.deepEqual(await overflow(page), [], `studio ${tabName} at ${width}, ${chosen}: overflow`);
+        }
+      });
+    }
   }
 
   await onPage('UI Studio: the app colour live, sounds and the interaction bridge Z undo work end to end', { width: 1440, scheme: 'dark' }, async (page) => {

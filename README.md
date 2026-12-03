@@ -63,7 +63,7 @@ They compile or test, so GitHub Actions runs them and no developer's machine doe
 
 An app takes the asset of a release
 (`https://github.com/acaprino/imago/releases/download/v<x>/acaprino-imago-<x>.tgz`) and the crate at its tag (`imago-shell = { git =
-"https://github.com/acaprino/imago", tag = "v<x>" }`), with Sigrid 1 (`^1.0.0`) and React 19 as peers, and runs `npx imago-check` before it
+"https://github.com/acaprino/imago", tag = "v<x>" }`), with Sigrid 0.0.2 and React 19 as peers, and runs `npx imago-check` before it
 says UI work is done. [docs/using-imago.md](docs/using-imago.md) has the rest.
 
 ## Releases

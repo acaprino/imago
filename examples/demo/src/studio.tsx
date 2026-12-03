@@ -457,7 +457,7 @@ function LayoutsTab() {
             caption="Gesture-only, < 250 ms"
           />
           <Cell span={2}>
-            <Card variant="raised" pad="md" gap="md">
+            <Card pad="md" gap="md">
               <Split>
                 <Heading level={4} size="card">Live telemetry</Heading>
                 <AvatarGroup items={TEAM} max={3} label="Suite contributors" />
@@ -479,7 +479,7 @@ function LayoutsTab() {
       <Separator />
 
       <Section title="SplitPane and ContentSplit" level={3} icon={<Icon name="split" />}>
-        <Card variant="quiet" pad="xs">
+        <Column pad="xs" gap="md">
           <SplitPane
             startLabel="Modules"
             endLabel="Module details"
@@ -502,16 +502,16 @@ function LayoutsTab() {
               <Button variant="outline" size="sm" onClick={() => setPane('start')}>Show start</Button>
             </Column>
           </SplitPane>
-        </Card>
+        </Column>
 
         <ContentSplit
           asideLabel="Architecture summary"
           width="sm"
           aside={
-            <Card variant="quiet" pad="md" gap="sm">
+            <Column pad="md" gap="sm">
               <Heading level={4} size="card">3 layers</Heading>
               <TextList items={['Sigrid: parts + engine + bridge', 'Imago: window + frame + undo', 'App: screens + useCommand']} />
-            </Card>
+            </Column>
           }
         >
           <FocusCard
@@ -724,7 +724,7 @@ function EventsTab() {
       </Section>
 
       <Section title="Field error recoil (FormField)" level={3}>
-        <Card variant="quiet" pad="md" gap="md">
+        <Column pad="md" gap="md">
           <FormField
             label="Sample tag"
             error={tagError}
@@ -745,7 +745,7 @@ function EventsTab() {
               Validate tag
             </Button>
           </Cluster>
-        </Card>
+        </Column>
       </Section>
 
       <Section
