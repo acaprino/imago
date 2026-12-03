@@ -962,18 +962,20 @@ try {
     await context.close();
   }
 
-  // UI Studio: all 4 tabs (Look & live color picker, Controls, Layouts, Events & R12 Z undo), zero overflow at phone and desktop.
-  for (const width of [340, 1440]) {
-    await onPage(`UI Studio tabs have no overflow at ${width}`, { width, scheme: 'dark' }, async (page) => {
-      await page.locator('[data-slot="title-bar"]').getByRole('button', { name: 'UI Studio' }).click();
-      await page.getByRole('tablist', { name: 'Studio sections' }).waitFor();
-      for (const tabName of ['Look', 'Controls', 'Layouts', 'Events']) {
-        await page.getByRole('tab', { name: tabName }).click();
-        await still(page);
-        if (width === 1440) await shot(page, `studio-${tabName.toLowerCase()}-dark`);
-        assert.deepEqual(await overflow(page), [], `studio ${tabName} at ${width}: overflow`);
-      }
-    });
+  // The Studio tabs fit at every frame width in both schemes.
+  for (const chosen of ['dark', 'light']) {
+    for (const width of WIDTHS) {
+      await onPage(`UI Studio tabs have no overflow at ${width}, ${chosen}`, { width, scheme: chosen }, async (page) => {
+        await page.locator('[data-slot="title-bar"]').getByRole('button', { name: 'UI Studio' }).click();
+        await page.getByRole('tablist', { name: 'Studio sections' }).waitFor();
+        for (const tabName of ['Look', 'Controls', 'Layouts', 'Events']) {
+          await page.getByRole('tab', { name: tabName }).click();
+          await still(page);
+          if (width === 1440) await shot(page, `studio-${tabName.toLowerCase()}-${chosen}`);
+          assert.deepEqual(await overflow(page), [], `studio ${tabName} at ${width}, ${chosen}: overflow`);
+        }
+      });
+    }
   }
 
   await onPage('UI Studio: the app colour live, sounds and the interaction bridge Z undo work end to end', { width: 1440, scheme: 'dark' }, async (page) => {
