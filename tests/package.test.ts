@@ -25,7 +25,7 @@ test('the version is major.minor.patch', () => {
 
 test('Sigrid, React and the API of Tauri are peers, and the Sigrid the package is built with is one the peer allows', () => {
   const { peerDependencies, devDependencies } = manifest();
-  const sigridVersion = '0.0.1';
+  const sigridVersion = '0.0.2';
   assert.deepEqual(peerDependencies, { '@acaprino/sigrid': `^${sigridVersion}`, '@tauri-apps/api': '^2.0.0', react: '^19.0.0', 'react-dom': '^19.0.0' });
   assert.equal(devDependencies['@acaprino/sigrid'], `https://github.com/acaprino/sigrid/releases/download/v${sigridVersion}/acaprino-sigrid-${sigridVersion}.tgz`);
 });
