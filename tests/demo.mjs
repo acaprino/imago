@@ -82,13 +82,23 @@ async function onPage(name, { width = 1440, scheme, system = 'light', own = fals
   const scripts = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error' && !(expected && message.text().includes(expected))) problems.push(message.text()); });
-  page.on('requestfailed', (request) => problems.push(`${request.url()} failed`));
+  page.on('requestfailed', (request) => problems.push(`${request.url()} failed: ${request.failure()?.errorText ?? 'unknown error'}`));
   page.on('request', (request) => { if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname); });
   if (scheme) await page.addInitScript((value) => { if (!localStorage.getItem('imago.scheme')) localStorage.setItem('imago.scheme', value); }, scheme);
   if (own) await page.addInitScript(fakeWindow, { kept, glass, refused });
-  try {
+  const load = async () => {
     await page.goto(url);
     await page.waitForSelector('[data-slot="app-shell"]');
+  };
+  try {
+    await load().catch(async (error) => {
+      // The Windows runner can lose a localhost request before the app starts. Retry that load once.
+      if (problems.length === 0 || !problems.every((problem) => problem.includes('net::ERR_NO_BUFFER_SPACE'))) throw error;
+      console.log(`retry   ${name}: Chromium ran out of network buffers`);
+      problems.length = 0;
+      scripts.length = 0;
+      await load();
+    });
     await page.evaluate(() => document.fonts.ready);
     await look(page, scripts);
     assert.deepEqual(problems, []);
