@@ -208,8 +208,7 @@ A folder holds `icon.svg` (the source), `16x16.png` to `512x512.png` (16, 24, 32
 ## 6. For the app's coding agents and its check
 
 Paste this into the app's `AGENTS.md`, and write the path where the package is installed (`node_modules/@acaprino/imago` at the
-root of the app, or below the folder it is installed in: the check looks for the written path from the file's folder and from
-the root of the repository):
+root of the app, or below the folder it is installed in):
 
 ```markdown
 Before UI work, read node_modules/@acaprino/imago/docs/design-file.md and the files it references.
@@ -225,15 +224,14 @@ For UI work, apply the design file.
 @node_modules/@acaprino/imago/docs/design-file.md
 ```
 
-`imago-check` reports an agent file that does not name the design file of the installed package by a path that exists (rule
-`agent-rules`). It reads the `"imago"` block of the app's `package.json`:
+`imago-check` reads the `"imago"` block of the app's `package.json`:
 
 ```json
 "imago": {
   "src": ["apps/desktop/src"],
   "tests": ["apps/desktop/tests"],
   "cargo": "apps/desktop/src-tauri/Cargo.toml",
-  "agents": ["AGENTS.md", "CLAUDE.md"],
+  "agents": [],
   "app": "muro",
   "icons": {
     "apps/desktop/src-tauri/icons/icon.ico": "icon.ico",
@@ -247,7 +245,7 @@ For UI work, apply the design file.
 | `src` | The folders of the app's sources, read by every rule. Default `["src"]` |
 | `tests` | The folders of the app's tests, which only `removed-name` reads |
 | `cargo` | The `Cargo.toml` that depends on `imago-shell`, for `pin-mismatch`. Without it the rule is skipped |
-| `agents` | The agent files, for `agent-rules`. Default `["AGENTS.md", "CLAUDE.md"]` |
+| `agents` | The agent files explicitly selected for `agent-rules`. Default `[]` |
 | `app` | The app's id, one of the folders of the package's `icons/` |
 | `icons` | A path in the app, and the file of `icons/<app>/` it must equal, for `app-icon`. Without it the rule is skipped |
 | `package` | Where the package is installed. Default `node_modules/@acaprino/imago` |

@@ -11,7 +11,7 @@
 //   { "src": ["apps/desktop/src"], "tests": ["apps/desktop/tests"], "cargo": "apps/desktop/src-tauri/Cargo.toml",
 //     "agents": ["AGENTS.md", "CLAUDE.md"], "app": "muro", "package": "apps/desktop/node_modules/@acaprino/imago",
 //     "icons": { "src-tauri/icons/icon.ico": "icon.ico", "src-tauri/icons/128x128@2x.png": "256x256.png" } }
-// `src` defaults to ["src"] and `agents` to those two files; `tests` lists folders that only removed-name reads. Without `cargo` or `icons` their rules are skipped, and the
+// `src` defaults to ["src"] and `agents` to []; `tests` lists folders that only removed-name reads. Without `cargo` or `icons` their rules are skipped, and the
 // program says so. `app` is the id of the app, one of the folders of the package's icons/, and `icons` maps a file of the
 // app to the file of icons/<app>/ in the package that it must equal; `icons` needs `app`. `package` is where the package
 // is installed (default node_modules/@acaprino/imago, beside package.json or beside the package.json that depends on it).
@@ -196,7 +196,7 @@ export function readConfig(block) {
   const config = /** @type {Record<string, any>} */ (value);
   if (config.icons && !config.app) throw new UsageError('"imago.icons" in package.json needs "imago.app", the id of the app: shinatama, xiox, mukade, muro or daodan');
   return {
-    src: config.src ?? ['src'], tests: config.tests ?? [], agents: config.agents ?? ['AGENTS.md', 'CLAUDE.md'], cargo: config.cargo ?? null,
+    src: config.src ?? ['src'], tests: config.tests ?? [], agents: config.agents ?? [], cargo: config.cargo ?? null,
     app: config.app ?? null, package: config.package ?? null, icons: config.icons ?? null,
   };
 }

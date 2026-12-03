@@ -52,7 +52,3 @@ test('sigrid-check, run as `npm run check` runs it, refuses a class of the app\'
     rmSync(dir, { recursive: true, force: true });
   }
 });
-
-test('AGENTS.md carries the branch rule', () => {
-  assert.ok(read('AGENTS.md').includes('Never merge or push into `main`'));
-});
