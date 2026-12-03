@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="it" data-scheme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confronto: Sigrid oggi e la proposta</title>
+<style>
+/* ==========================================================================================================
+   I TOKEN. Ogni valore è un esadecimale già risolto (nessun oklch, nessun color-mix): sono gli stessi numeri
+   di proposal.md. «.oggi» = Sigrid com'è adesso per Daodan (colorTheme da #006398, forma sharp, densità normale).
+   «.prop» = la proposta: il preset di Imago applicato al motore dei temi di Sigrid, con l'accento di Daodan.
+   ========================================================================================================== */
+
+/* ---- PROPOSTA, scuro (lo schema predefinito) ---- */
+[data-scheme="dark"] .prop {
+  --ground: #12161E;      /* fondo della finestra: barra del titolo e barra laterale (surfaces.dark.sidebar) */
+  --sheet: #1A202C;       /* il foglio di lavoro (surfaces.dark.paper) */
+  --raised: #232834;      /* ciò che è rialzato: schede, menu, finestre (surfaces.dark.raised) */
+  --line: #2A3240;        /* filetti e bordo del tasto (surfaces.dark.line) */
+  --ctl: #8791A6;         /* bordo dei controlli, almeno 3:1 anche sulla riga scelta (ganci H3 e H4) */
+  --text: #E8ECF3;        /* testo (surfaces.dark.ink) */
+  --text2: #BABEC5;       /* testo secondario: derivato dal motore dal testo (luminosità 0,80) */
+  --muted: #A1A5AB;       /* testo tenue: derivato dal motore (0,67) e schiarito finché tiene 4,5:1 sulla riga scelta */
+  --hi: #D9EFFB;          /* testo della riga scelta: derivato dal motore dall'accento */
+  --accent: #6ED0FF;      /* l'accento di Daodan come testo, anello del fuoco, sottolineatura (oklch 0.82 0.12 235) */
+  --fill: #6ED0FF;        /* il bottone primario: riempimento chiaro */
+  --on-fill: #011925;     /* la sua etichetta scura */
+  --key-on-fill: rgba(1, 25, 37, 0.35);
+  --sel: #203D4B;         /* riga scelta: derivata dal motore (foglio + 0,10 di luminosità, tinta dell'accento) */
+  --sel-side: #203D4B;    /* la stessa nella barra laterale */
+  --hover: rgba(232, 236, 243, 0.07);
+  --chip: #262C38;        /* badge neutro: testo al 6% sul foglio */
+  --count: #2D323E;       /* conteggio: testo al 9% sul foglio */
+  --ok: #7FD3A0; --ok-soft: #1C3326;
+  --warn: #F0B85A; --warn-soft: #3A2C12;
+  --err: #FF9A8D; --err-soft: #3D2420; --on-err: #17161A;
+  --info: #9DB8EA; --info-soft: #2C3547;   /* nuovi in Sigrid (gancio H2) */
+  --toast: #E8ECF3; --on-toast: #1A202C;
+  --el-xs: 0 1px 1px rgba(5, 6, 6, 0.47), inset 0 0 1px rgba(232, 236, 243, 0.33);
+  --el-lg: 0 12px 32px rgba(5, 6, 6, 0.47), inset 0 0 1px rgba(232, 236, 243, 0.33);
+}
+/* ---- PROPOSTA, chiaro ---- */
+[data-scheme="light"] .prop {
+  --ground: #F6F7F9; --sheet: #FFFFFF; --raised: #FFFFFF; --line: #E3E6EA; --ctl: #767E8B;
+  --text: #111827; --text2: #3A4254; --muted: #5A6376; --hi: #014972;
+  --accent: #006398; --fill: #006398; --on-fill: #FFFFFF; --key-on-fill: rgba(255, 255, 255, 0.4);
+  --sel: #D8EDFE; --sel-side: #D8EDFE; --hover: rgba(17, 24, 39, 0.05);
+  --chip: #F1F1F2; --count: #EAEAEC;
+  --ok: #1C6B3F; --ok-soft: #EEF8F1; --warn: #855000; --warn-soft: #FDF4E3;
+  --err: #AD2A1E; --err-soft: #FEF1EF; --on-err: #FFFFFF; --info: #2B4A80; --info-soft: #E1E6ED;
+  --toast: #111827; --on-toast: #FFFFFF;
+  --el-xs: 0 1px 2px rgba(17, 24, 39, 0.15), 0 0 1px rgba(17, 24, 39, 0.19);
+  --el-lg: 0 12px 32px rgba(17, 24, 39, 0.12), 0 0 1px rgba(17, 24, 39, 0.15);
+}
+/* ---- PROPOSTA, forma e misure: le stesse nei due schemi ---- */
+.prop {
+  --r1: 4px; --r2: 6px; --r3: 10px;        /* forma «soft» di Sigrid: 4/6/10 */
+  --h-md: 32px; --h-sm: 28px; --h-xs: 24px; /* densità «compact» di Sigrid */
+  --row: 32px; --bar: 44px;
+  --field-border: var(--ctl);               /* campi e bottoni con bordo: il bordo dei controlli (gancio H3) */
+}
+
+/* ---- OGGI, scuro: calcolato dalle luminosità di colorTheme (non misurato: manca uno screenshot scuro) ---- */
+[data-scheme="dark"] .oggi {
+  --ground: #151515; --sheet: #1E1E1E; --raised: #2A2A2A; --line: #353535; --ctl: #6A6A6A;
+  --text: #E4E4E4; --text2: #BEBEBE; --muted: #959595; --hi: #DBEEFD;
+  --accent: #7CC6FE; --fill: #3E8DC5; --on-fill: #02080E; --key-on-fill: transparent;
+  --sel: #22394B; --sel-side: #22394B; --hover: rgba(228, 228, 228, 0.06);
+  --chip: #2A2A2A; --count: #303030;
+  --ok: #7FD3A0; --ok-soft: #1C3326; --warn: #F0B85A; --warn-soft: #3A2C12;
+  --err: #FF9A8D; --err-soft: #3D2420; --on-err: #17161A; --info: #BEBEBE; --info-soft: #2A2A2A;
+  --toast: #E4E4E4; --on-toast: #1E1E1E;
+  --el-xs: 0 1px 1px rgba(5, 6, 6, 0.47), inset 0 0 1px rgba(227, 229, 229, 0.33);
+  --el-lg: 0 12px 32px rgba(5, 6, 6, 0.47), inset 0 0 1px rgba(227, 229, 229, 0.33);
+}
+/* ---- OGGI, chiaro: misurato sullo screenshot daodan7.png ---- */
+[data-scheme="light"] .oggi {
+  --ground: #EAEAEA; --sheet: #FBFBFB; --raised: #FFFFFF; --line: #DEDEDE; --ctl: #898989;
+  --text: #161616; --text2: #424242; --muted: #636363; --hi: #014972;
+  --accent: #006398; --fill: #004B75; --on-fill: #FFFFFF; --key-on-fill: transparent;
+  --sel: #ADDBFF; --sel-side: #ADDBFF; --hover: rgba(22, 22, 22, 0.05);
+  --chip: #EDEDED; --count: #D6D6D6;
+  --ok: #1C6B3F; --ok-soft: #EEF8F1; --warn: #855000; --warn-soft: #FDF4E3;
+  --err: #AD2A1E; --err-soft: #FEF1EF; --on-err: #FFFFFF; --info: #424242; --info-soft: #EDEDED;
+  --toast: #161616; --on-toast: #FBFBFB;
+  --el-xs: 0 1px 2px rgba(20, 23, 23, 0.15), 0 0 1px rgba(20, 23, 23, 0.19);
+  --el-lg: 0 12px 32px rgba(20, 23, 23, 0.12), 0 0 1px rgba(20, 23, 23, 0.15);
+}
+.oggi {
+  --r1: 2px; --r2: 4px; --r3: 6px;          /* forma «sharp» */
+  --h-md: 36px; --h-sm: 32px; --h-xs: 28px; /* densità «normal» */
+  --row: 40px; --bar: 48px;
+  --field-border: var(--line);              /* campi e bottoni con bordo: il filetto chiaro */
+}
+
+/* ---- la pagina del confronto (non fa parte della proposta) ---- */
+[data-scheme="dark"] { --pg: #0B0D11; --pg-text: #DDE1E8; --pg-muted: #98A1B0; --pg-line: #262B35; --pg-card: #11141A; color-scheme: dark; }
+[data-scheme="light"] { --pg: #E7E9ED; --pg-text: #171B24; --pg-muted: #525B69; --pg-line: #CBD0D8; --pg-card: #F1F3F6; color-scheme: light; }
+
+* { box-sizing: border-box; }
+html { background: var(--pg); }
+body {
+  margin: 0; padding: 24px 16px 64px; background: var(--pg); color: var(--pg-text);
+  font: 400 14px/1.43 "IBM Plex Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace; }
+.page { max-width: 1760px; margin: 0 auto; }
+.head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; margin-bottom: 16px; }
+.head h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; letter-spacing: -0.015em; }
+.head p { margin: 4px 0 0; max-width: 78ch; color: var(--pg-muted); }
+.toggle {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 6px; cursor: pointer;
+  font: inherit; font-weight: 500; color: var(--pg-text); background: transparent; border: 1px solid var(--pg-muted);
+}
+.toggle:hover { background: var(--pg-card); }
+.toggle:focus-visible { outline: 2px solid var(--pg-text); outline-offset: 2px; }
+[data-scheme="dark"] .when-light, [data-scheme="light"] .when-dark { display: none; }
+h2.sec { margin: 40px 0 4px; font-size: 16px; font-weight: 600; }
+p.secnote { margin: 0 0 12px; color: var(--pg-muted); max-width: 90ch; }
+.pair { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 700px), 1fr)); }
+.col > h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.col > h3 small { font-weight: 400; color: var(--pg-muted); font-size: 12px; }
+.scroll { overflow-x: auto; border-radius: 10px; border: 1px solid var(--pg-line); }
+details.tokens { margin: 12px 0 0; border: 1px solid var(--pg-line); border-radius: 8px; background: var(--pg-card); }
+details.tokens summary { padding: 10px 14px; cursor: pointer; font-weight: 500; }
+details.tokens summary:focus-visible { outline: 2px solid var(--pg-text); outline-offset: 2px; }
+details.tokens .tw { overflow-x: auto; padding: 0 14px 14px; }
+table.tk { border-collapse: collapse; font-size: 12px; min-width: 720px; width: 100%; }
+table.tk th, table.tk td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--pg-line); vertical-align: top; }
+table.tk th { color: var(--pg-muted); font-weight: 500; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--pg-muted); }
+
+/* ==========================================================================================================
+   I COMPONENTI: un solo foglio di stile per le due colonne. Ciò che cambia passa dai token qui sopra; le poche
+   differenze di forma (tasti, punto dei badge) sono scritte in fondo, sotto «.prop».
+   ========================================================================================================== */
+.win {
+  min-width: 700px; height: 600px; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--ground); color: var(--text); font-size: 14px; line-height: 1.43; cursor: default; user-select: none;
+}
+.win svg, .strip svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.tb { display: flex; align-items: center; gap: 8px; min-height: var(--bar); padding: 0 0 0 12px; flex: none; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r2); background: var(--fill); color: var(--on-fill); font-size: 13px; font-weight: 600; }
+.ttabs { display: flex; align-self: stretch; margin-left: 8px; }
+.ttab { position: relative; display: flex; align-items: center; padding: 0 12px; color: var(--text2); }
+.ttab[data-cur="page"] { color: var(--text); font-weight: 600; }
+.ttab[data-cur="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 999px; background: var(--fill); }
+.grow { flex: 1 1 auto; min-width: 0; }
+.wc { display: flex; align-self: stretch; }
+.wc span { display: grid; place-items: center; width: 44px; color: var(--text2); }
+.wc svg { width: 14px; height: 14px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; white-space: nowrap;
+  height: var(--h-md); padding: 0 12px; border-radius: var(--r2); border: 1px solid transparent; background: transparent;
+  color: var(--text); font: inherit; font-weight: 500;
+}
+.btn.sm { height: var(--h-sm); padding: 0 10px; }
+.btn.primary { background: var(--fill); color: var(--on-fill); }
+.btn.outline { border-color: var(--field-border); }
+.btn.ghost { color: var(--text2); }
+.btn.danger { background: var(--err); color: var(--on-err); }
+.btn.focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.kbd { display: inline-flex; align-items: center; font-size: 12px; line-height: 1; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.btn.primary .kbd { color: inherit; }
+
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--r2); font-size: 12px; line-height: 1; font-weight: 500; white-space: nowrap; background: var(--chip); color: var(--text); flex: none; }
+.badge.solid { background: var(--text); color: var(--sheet); }
+.badge.out { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.badge.destructive { background: var(--err); color: var(--on-err); }
+.count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--count); color: var(--text2); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; flex: none; }
+
+.body { display: flex; flex: 1 1 auto; min-height: 0; }
+.side { width: 200px; flex: none; padding: 4px 8px 8px; overflow: hidden; }
+.grp { display: flex; align-items: center; gap: 8px; height: var(--h-xs); padding: 0 8px; margin-top: 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); }
+.nav { position: relative; display: flex; align-items: center; gap: 8px; min-height: var(--row); padding: 4px 8px; border-radius: var(--r2); color: var(--text2); margin-top: 2px; }
+.nav .t { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.nav .t b, .nav .t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav .t b { font-weight: 400; }
+.nav .t span { font-size: 13px; color: var(--muted); }
+.nav[data-cur="page"] { background: var(--sel-side); color: var(--hi); }
+.nav[data-cur="page"] .t b { font-weight: 600; }
+.nav[data-cur="page"]::before, .lrow[data-sel="true"]::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 999px; background: var(--fill); }
+.nav.hover { background: var(--hover); color: var(--text); }
+
+.work { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; background: var(--sheet); border-top: 1px solid var(--line); border-left: 1px solid var(--line); border-top-left-radius: var(--r3); overflow: hidden; }
+.status { display: flex; align-items: center; gap: 12px; min-height: var(--h-sm); padding: 4px 16px; font-size: 12px; color: var(--muted); flex: none; }
+.cols { display: flex; flex: 1 1 auto; min-height: 0; }
+.main { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.ph { display: flex; align-items: center; gap: 8px; min-height: var(--row); padding: 8px 16px 0; }
+.ph b { font-weight: 600; white-space: nowrap; }
+.ph .sub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 16px 8px; }
+.field { display: flex; align-items: center; gap: 8px; height: var(--h-md); padding: 0 10px; border: 1px solid var(--field-border); border-radius: var(--r2); color: var(--text); background: transparent; min-width: 0; }
+.field .ph-t { color: var(--muted); flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.field svg { color: var(--muted); }
+.field.focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r3); background: var(--ground); flex: none; }
+.seg span { display: inline-flex; align-items: center; height: calc(var(--h-md) - 4px); padding: 0 10px; border-radius: var(--r2); color: var(--text2); font-weight: 500; }
+.seg span[data-on="true"] { background: var(--raised); color: var(--text); box-shadow: var(--el-xs); }
+.note { display: flex; gap: 12px; align-items: flex-start; margin: 0 16px 8px; padding: 12px 16px; border-radius: var(--r3); background: var(--warn-soft); color: var(--text); }
+.note svg { color: var(--warn); margin-top: 2px; }
+.note b { display: block; font-weight: 600; color: var(--warn); }
+.note span { font-size: 13px; }
+.canvas { flex: 1 1 auto; min-height: 0; margin: 0 16px 12px; padding: 12px; border-radius: var(--r3); background: var(--ground); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-content: start; overflow: hidden; }
+.card { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: var(--r3); background: var(--raised); box-shadow: var(--el-xs); min-width: 0; }
+.card .t { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.card .t b { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .t span, .card .m { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.card svg { color: var(--text2); }
+.card.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
+.insp { width: 208px; flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
+.insp .ih { display: flex; align-items: center; gap: 8px; min-height: var(--row); padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.insp .ib { flex: 1 1 auto; min-height: 0; padding: 12px 8px 12px 16px; overflow: hidden; }
+.dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 8px 12px 0; font-size: 13px; }
+.dl dt { color: var(--muted); }
+.dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sh { margin: 0 0 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); }
+.lrow { position: relative; display: flex; align-items: center; gap: 8px; min-height: var(--row); padding: 4px 8px 4px 12px; border-radius: var(--r2); color: var(--text2); margin: 2px 0 0 -8px; }
+.lrow .t { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.lrow .t b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrow .t span { font-size: 12px; color: var(--muted); }
+.lrow[data-sel="true"] { background: var(--sel); color: var(--hi); }
+.lrow[data-sel="true"] .t b { font-weight: 600; }
+.insp .if { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--line); flex: none; }
+.foot { display: flex; align-items: center; gap: 12px; min-height: var(--h-xs); padding: 2px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); flex: none; }
+.foot .k { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.check { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--ctl); border-radius: var(--r1); flex: none; }
+.check[data-on="true"] { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
+.check svg { width: 12px; height: 12px; stroke-width: 2.5; }
+.switch { display: inline-flex; align-items: center; width: 40px; height: 20px; padding: 2px; border-radius: 999px; background: var(--ctl); flex: none; }
+.switch::after { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--sheet); }
+.switch[data-on="true"] { background: var(--fill); justify-content: flex-end; }
+.switch[data-on="true"]::after { background: var(--on-fill); }
+.lab { display: inline-flex; align-items: center; gap: 8px; }
+.toast { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-radius: var(--r3); background: var(--toast); color: var(--on-toast); box-shadow: var(--el-lg); max-width: 100%; }
+.toast u { text-decoration-thickness: 1px; text-underline-offset: 2px; font-weight: 500; }
+
+/* ---- ciò che la proposta cambia nella forma (i ganci di proposal.md) ---- */
+/* H1: i tasti come piccole caselle */
+.prop .kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid var(--line); border-radius: var(--r1); font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace; }
+.prop .btn.primary .kbd { border-color: var(--key-on-fill); }
+/* H2: il badge con un tono e il suo punto */
+.prop .badge { border-radius: var(--r1); }
+.prop .badge[data-tone]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.prop .badge[data-tone="ok"] { background: var(--ok-soft); color: var(--ok); }
+.prop .badge[data-tone="warn"] { background: var(--warn-soft); color: var(--warn); }
+.prop .badge[data-tone="err"] { background: var(--err-soft); color: var(--err); }
+.prop .badge[data-tone="info"] { background: var(--info-soft); color: var(--info); }
+/* sulla riga scelta la seconda riga prende l'inchiostro della riga all'80%, come fa Sigrid oggi */
+.nav[data-cur="page"] .t span, .lrow[data-sel="true"] .t span { color: inherit; opacity: 0.8; }
+
+/* ---- la striscia dei componenti ---- */
+.strip { border: 1px solid var(--pg-line); border-radius: 10px; overflow: hidden; }
+.strip .row { display: grid; grid-template-columns: 132px minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--pg-line); }
+.strip .row:first-child { border-top: 0; }
+.strip .name { padding: 14px 12px; font-size: 13px; font-weight: 500; color: var(--pg-muted); background: var(--pg-card); }
+.strip .cell { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px 16px; min-width: 0; background: var(--sheet); color: var(--text); font-size: 14px; line-height: 1.43; }
+.strip .cell.ground { background: var(--ground); }
+.strip .hd .cell, .strip .hd .name { padding: 8px 16px; font-size: 12px; font-weight: 600; background: var(--pg-card); color: var(--pg-text); }
+.strip .hd .name { padding-left: 12px; }
+.strip .nav, .strip .lrow { width: 220px; margin: 0; }
+.strip .field { width: 220px; }
+.strip .note { margin: 0; width: 100%; max-width: 420px; }
+.strip .ttabs { height: 40px; margin: 0; }
+.cap { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+@media (max-width: 720px) {
+  .strip .row { grid-template-columns: 1fr; }
+  .strip .hd { display: none; }
+  .strip .cell::before { content: attr(data-l); flex-basis: 100%; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-9.5 5.5"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19L12 4ZM12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5"/></symbol>
+</svg>
+
+<div class="page">
+  <div class="head">
+    <div>
+      <h1>Sigrid oggi e la proposta: la schermata di Daodan</h1>
+      <p>La stessa schermata disegnata due volte con i token scritti in cima a questo file. A sinistra Sigrid com'è adesso per Daodan; a destra la proposta: il preset di Imago (l'aspetto di Xiox) applicato al motore dei temi di Sigrid, con l'accento blu di Daodan. È un disegno statico in HTML e CSS, non l'app: i controlli non rispondono.</p>
+    </div>
+    <button class="toggle" type="button" id="toggle" aria-pressed="false">
+      <span class="when-dark">Schema scuro · passa al chiaro</span><span class="when-light">Schema chiaro · passa allo scuro</span>
+    </button>
+  </div>
+
+  <div class="pair">
+    <!-- ============================== OGGI ============================== -->
+    <section class="col" aria-label="Sigrid oggi">
+      <h3>Sigrid oggi <small class="when-light">chiaro: colori misurati sullo screenshot di Daodan</small><small class="when-dark">scuro: colori calcolati dalle luminosità di colorTheme, senza le correzioni del motore</small></h3>
+      <div class="scroll"><div class="win oggi">
+        <div class="tb">
+          <span class="brand"><span class="mark">D</span>Daodan</span>
+          <span class="ttabs"><span class="ttab" data-cur="page">Logica</span><span class="ttab">Fisica</span></span>
+          <span class="grow"></span>
+          <span class="btn outline sm"><svg><use href="#i-search"/></svg>Comandi <span class="kbd">Ctrl K</span></span>
+          <span class="wc"><span><svg><use href="#i-min"/></svg></span><span><svg><use href="#i-max"/></svg></span><span><svg><use href="#i-x"/></svg></span></span>
+        </div>
+        <div class="body">
+          <div class="side">
+            <div class="grp"><svg><use href="#i-flow"/></svg>FLUSSI</div>
+            <div class="nav" data-cur="page"><svg><use href="#i-list"/></svg><span class="t"><b>Tutta la mappa</b></span></div>
+            <div class="nav"><svg><use href="#i-flow"/></svg><span class="t"><b>pay</b><span>azione dell'utente</span></span><span class="count">8</span></div>
+            <div class="nav"><svg><use href="#i-flow"/></svg><span class="t"><b>nightlyReconcile</b><span>lavoro pianificato</span></span><span class="badge">incompleto</span></div>
+            <div class="grp"><svg><use href="#i-list"/></svg>ELEMENTI VISIBILI</div>
+            <div class="nav"><svg><use href="#i-box"/></svg><span class="t"><b>web</b><span>componente</span></span></div>
+            <div class="nav"><svg><use href="#i-box"/></svg><span class="t"><b>server</b><span>componente</span></span></div>
+            <div class="nav"><svg><use href="#i-user"/></svg><span class="t"><b>Cliente</b><span>attore · esterno</span></span></div>
+            <div class="nav"><svg><use href="#i-db"/></svg><span class="t"><b>db/orders</b><span>database</span></span></div>
+          </div>
+          <div class="work">
+            <div class="status"><span class="badge">Mappa pronta</span><span>shop · run fixture</span><span class="grow"></span><span>Nessun evento</span></div>
+            <div class="cols">
+              <div class="main">
+                <div class="ph"><b>Mappa logica</b><span class="sub">Sistema · 8 nodi · 6 relazioni visibili</span><span class="btn ghost sm">Apri altro export</span></div>
+                <div class="tools">
+                  <span class="field" style="flex:1 1 150px"><svg><use href="#i-search"/></svg><span class="ph-t">Cerca per nome</span><span class="kbd">Ctrl F</span></span>
+                  <span class="field">Tutti i tipi<svg><use href="#i-down"/></svg></span>
+                  <span class="seg"><span data-on="true">Tutti</span><span>Esterni</span></span>
+                </div>
+                <div class="note"><svg><use href="#i-warn"/></svg><div><b>2 elementi incompleti</b><span>API gateway e nightlyReconcile non hanno tutte le relazioni.</span></div></div>
+                <div class="canvas">
+                  <div class="card"><svg><use href="#i-box"/></svg><span class="t"><b>Terminale POS</b><span>dispositivo</span></span><span class="m">esterno</span></div>
+                  <div class="card sel"><svg><use href="#i-box"/></svg><span class="t"><b>server</b><span>componente</span></span><span class="m">5</span></div>
+                  <div class="card"><svg><use href="#i-user"/></svg><span class="t"><b>Cliente</b><span>attore</span></span><span class="m">esterno</span></div>
+                  <div class="card"><svg><use href="#i-db"/></svg><span class="t"><b>db/orders</b><span>database</span></span></div>
+                  <div class="card"><svg><use href="#i-box"/></svg><span class="t"><b>web</b><span>componente</span></span><span class="m">3</span></div>
+                  <div class="card"><svg><use href="#i-box"/></svg><span class="t"><b>API gateway</b><span>gateway</span></span><span class="badge">incompleto</span></div>
+                </div>
+              </div>
+              <div class="insp">
+                <div class="ih">Elemento</div>
+                <div class="ib">
+                  <dl class="dl"><dt>Nome</dt><dd>server</dd><dt>Tipo</dt><dd>componente</dd><dt>Stato</dt><dd><span class="badge">completo</span></dd></dl>
+                  <p class="sh">RELAZIONI</p>
+                  <div class="lrow" data-sel="true"><span class="t"><b>db/orders</b><span>scrive i dati</span></span></div>
+                  <div class="lrow"><span class="t"><b>queue/receipts</b><span>pubblica</span></span></div>
+                  <div class="lrow"><span class="t"><b>web</b><span>chiamato da</span></span></div>
+                </div>
+                <div class="if"><span class="btn ghost sm">Nascondi</span><span class="btn outline sm">Entra</span></div>
+              </div>
+            </div>
+            <div class="actions"><span class="btn outline sm">Azzera filtri</span><span class="btn primary sm"><svg><use href="#i-out"/></svg>Esporta la mappa <span class="kbd">Ctrl E</span></span></div>
+            <div class="foot"><span>29 entità · 35 relazioni</span><span class="grow"></span><span class="k"><span class="kbd">Ctrl F</span>Cerca in questa vista</span><span class="k"><span class="kbd">F6</span>Area successiva</span></div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ============================== PROPOSTA ============================== -->
+    <section class="col" aria-label="Proposta">
+      <h3>Proposta <small>il guscio di Imago con l'aspetto di Xiox, su Sigrid; l'accento resta quello di Daodan</small></h3>
+      <div class="scroll"><div class="win prop">
+        <div class="tb">
+          <span class="brand"><span class="mark">D</span>Daodan</span>
+          <span class="ttabs"><span class="ttab" data-cur="page">Logica</span><span class="ttab">Fisica</span></span>
+          <span class="grow"></span>
+          <span class="btn outline sm"><svg><use href="#i-search"/></svg>Comandi <span class="kbd">Ctrl K</span></span>
+          <span class="wc"><span><svg><use href="#i-min"/></svg></span><span><svg><use href="#i-max"/></svg></span><span><svg><use href="#i-x"/></svg></span></span>
+        </div>
+        <div class="body">
+          <div class="side">
+            <div class="grp"><svg><use href="#i-flow"/></svg>FLUSSI</div>
+            <div class="nav" data-cur="page"><svg><use href="#i-list"/></svg><span class="t"><b>Tutta la mappa</b></span></div>
+            <div class="nav"><svg><use href="#i-flow"/></svg><span class="t"><b>pay</b><span>azione dell'utente</span></span><span class="count">8</span></div>
+            <div class="nav"><svg><use href="#i-flow"/></svg><span class="t"><b>nightlyReconcile</b><span>lavoro pianificato</span></span><span class="badge" data-tone="warn">incompleto</span></div>
+            <div class="grp"><svg><use href="#i-list"/></svg>ELEMENTI VISIBILI</div>
+            <div class="nav"><svg><use href="#i-box"/></svg><span class="t"><b>web</b><span>componente</span></span></div>
+            <div class="nav"><svg><use href="#i-box"/></svg><span class="t"><b>server</b><span>componente</span></span></div>
+            <div class="nav"><svg><use href="#i-user"/></svg><span class="t"><b>Cliente</b><span>attore · esterno</span></span></div>
+            <div class="nav"><svg><use href="#i-db"/></svg><span class="t"><b>db/orders</b><span>database</span></span></div>
+            <div class="nav"><svg><use href="#i-db"/></svg><span class="t"><b>queue/receipts</b><span>coda</span></span></div>
+          </div>
+          <div class="work">
+            <div class="status"><span class="badge" data-tone="ok">Mappa pronta</span><span>shop · run fixture</span><span class="grow"></span><span>Nessun evento</span></div>
+            <div class="cols">
+              <div class="main">
+                <div class="ph"><b>Mappa logica</b><span class="sub">Sistema · 8 nodi · 6 relazioni visibili</span><span class="btn ghost sm">Apri altro export</span></div>
+                <div class="tools">
+                  <span class="field" style="flex:1 1 150px"><svg><use href="#i-search"/></svg><span class="ph-t">Cerca per nome</span><span class="kbd">Ctrl F</span></span>
+                  <span class="field">Tutti i tipi<svg><use href="#i-down"/></svg></span>
+                  <span class="seg"><span data-on="true">Tutti</span><span>Esterni</span></span>
+                </div>
+                <div class="note"><svg><use href="#i-warn"/></svg><div><b>2 elementi incompleti</b><span>API gateway e nightlyReconcile non hanno tutte le relazioni.</span></div></div>
+                <div class="canvas">
+                  <div class="card"><svg><use href="#i-box"/></svg><span class="t"><b>Terminale POS</b><span>dispositivo</span></span><span class="m">esterno</span></div>
+                  <div class="card sel"><svg><use href="#i-box"/></svg><span class="t"><b>server</b><span>componente</span></span><span class="m">5</span></div>
+                  <div class="card"><svg><use href="#i-user"/></svg><span class="t"><b>Cliente</b><span>attore</span></span><span class="m">esterno</span></div>
+                  <div class="card"><svg><use href="#i-db"/></svg><span class="t"><b>db/orders</b><span>database</span></span></div>
+                  <div class="card"><svg><use href="#i-box"/></svg><span class="t"><b>web</b><span>componente</span></span><span class="m">3</span></div>
+                  <div class="card"><svg><use href="#i-box"/></svg><span class="t"><b>API gateway</b><span>gateway</span></span><span class="badge" data-tone="warn">incompleto</span></div>
+                  <div class="card"><svg><use href="#i-db"/></svg><span class="t"><b>queue/receipts</b><span>coda</span></span></div>
+                  <div class="card"><svg><use href="#i-box"/></svg><span class="t"><b>card payment provider</b><span>servizio o API</span></span><span class="m">esterno</span></div>
+                </div>
+              </div>
+              <div class="insp">
+                <div class="ih">Elemento</div>
+                <div class="ib">
+                  <dl class="dl"><dt>Nome</dt><dd>server</dd><dt>Tipo</dt><dd>componente</dd><dt>Stato</dt><dd><span class="badge" data-tone="ok">completo</span></dd></dl>
+                  <p class="sh">RELAZIONI</p>
+                  <div class="lrow" data-sel="true"><span class="t"><b>db/orders</b><span>scrive i dati</span></span></div>
+                  <div class="lrow"><span class="t"><b>queue/receipts</b><span>pubblica</span></span></div>
+                  <div class="lrow"><span class="t"><b>web</b><span>chiamato da</span></span></div>
+                  <div class="lrow"><span class="t"><b>Terminale POS</b><span>chiamato da</span></span></div>
+                </div>
+                <div class="if"><span class="btn ghost sm">Nascondi</span><span class="btn outline sm">Entra</span></div>
+              </div>
+            </div>
+            <div class="actions"><span class="btn outline sm">Azzera filtri</span><span class="btn primary sm"><svg><use href="#i-out"/></svg>Esporta la mappa <span class="kbd">Ctrl E</span></span></div>
+            <div class="foot"><span>29 entità · 35 relazioni</span><span class="grow"></span><span class="k"><span class="kbd">Ctrl F</span>Cerca in questa vista</span><span class="k"><span class="kbd">F6</span>Area successiva</span></div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+  </div>
+  <p class="secnote" style="margin-top:10px">Le due finestre hanno la stessa altezza: la proposta usa la densità compatta (controlli da 32 px, righe da 32 px), perciò mostra una riga in più nella barra laterale, due schede in più e una relazione in più. Le frecce tra le schede non sono disegnate. Con un dito ogni controllo e ogni riga restano di almeno 44 px in entrambe.</p>
+
+  <details class="tokens">
+    <summary>I token della proposta (gli stessi scritti in cima al file)</summary>
+    <div class="tw">
+      <table class="tk">
+        <thead><tr><th>Ruolo</th><th>Scuro</th><th>Chiaro</th><th>Dove va in Sigrid</th></tr></thead>
+        <tbody>
+          <tr><td>Fondo della finestra</td><td class="mono"><span class="sw" style="background:#12161E"></span>#12161E</td><td class="mono"><span class="sw" style="background:#F6F7F9"></span>#F6F7F9</td><td><span class="mono">surfaces.sidebar</span> → <span class="mono">--color-sidebar-paper</span>, <span class="mono">--color-paper-2</span></td></tr>
+          <tr><td>Foglio</td><td class="mono"><span class="sw" style="background:#1A202C"></span>#1A202C</td><td class="mono"><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="mono">surfaces.paper</span> → <span class="mono">--color-paper</span></td></tr>
+          <tr><td>Rialzato</td><td class="mono"><span class="sw" style="background:#232834"></span>#232834</td><td class="mono"><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="mono">surfaces.raised</span> → <span class="mono">--color-raised</span></td></tr>
+          <tr><td>Filetto</td><td class="mono"><span class="sw" style="background:#2A3240"></span>#2A3240</td><td class="mono"><span class="sw" style="background:#E3E6EA"></span>#E3E6EA</td><td><span class="mono">surfaces.line</span> → <span class="mono">--color-line</span></td></tr>
+          <tr><td>Bordo dei controlli</td><td class="mono"><span class="sw" style="background:#8791A6"></span>#8791A6</td><td class="mono"><span class="sw" style="background:#767E8B"></span>#767E8B</td><td><span class="mono">--color-input</span> (valore dichiarato dal preset con il gancio H4)</td></tr>
+          <tr><td>Testo</td><td class="mono"><span class="sw" style="background:#E8ECF3"></span>#E8ECF3</td><td class="mono"><span class="sw" style="background:#111827"></span>#111827</td><td><span class="mono">surfaces.ink</span> → <span class="mono">--color-ink</span></td></tr>
+          <tr><td>Testo secondario</td><td class="mono"><span class="sw" style="background:#BABEC5"></span>#BABEC5</td><td class="mono"><span class="sw" style="background:#3A4254"></span>#3A4254</td><td><span class="mono">--color-ink-soft</span> (derivato dal motore)</td></tr>
+          <tr><td>Testo tenue</td><td class="mono"><span class="sw" style="background:#A1A5AB"></span>#A1A5AB</td><td class="mono"><span class="sw" style="background:#5A6376"></span>#5A6376</td><td><span class="mono">--color-ink-mute</span> (derivato dal motore)</td></tr>
+          <tr><td>Accento di Daodan</td><td class="mono"><span class="sw" style="background:#6ED0FF"></span>#6ED0FF</td><td class="mono"><span class="sw" style="background:#006398"></span>#006398</td><td><span class="mono">surfaces.accent</span> e <span class="mono">surfaces.fill</span> → <span class="mono">--color-accent</span>, <span class="mono">--color-primary</span>, <span class="mono">--color-ring</span></td></tr>
+          <tr><td>Etichetta sul primario</td><td class="mono"><span class="sw" style="background:#011925"></span>#011925</td><td class="mono"><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="mono">--color-primary-foreground</span> (il motore sceglie la più leggibile)</td></tr>
+          <tr><td>Riga scelta</td><td class="mono"><span class="sw" style="background:#203D4B"></span>#203D4B</td><td class="mono"><span class="sw" style="background:#D8EDFE"></span>#D8EDFE</td><td><span class="mono">--color-selected</span>, <span class="mono">--color-sidebar-selected</span> (derivati dal motore)</td></tr>
+          <tr><td>Informazione (nuovo)</td><td class="mono"><span class="sw" style="background:#9DB8EA"></span>#9DB8EA su <span class="sw" style="background:#2C3547"></span>#2C3547</td><td class="mono"><span class="sw" style="background:#2B4A80"></span>#2B4A80 su <span class="sw" style="background:#E1E6ED"></span>#E1E6ED</td><td><span class="mono">--color-info</span>, <span class="mono">--color-info-soft</span> (gancio H2)</td></tr>
+          <tr><td>Raggi</td><td colspan="2">4 / 6 / 10 px</td><td><span class="mono">shape: 'soft'</span> → <span class="mono">--radius-sm/md/lg</span></td></tr>
+          <tr><td>Altezze</td><td colspan="2">controlli 32 / 28 / 24 px, riga 32 px</td><td>densità <span class="mono">compact</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <h2 class="sec">I componenti, uno per uno</h2>
+  <p class="secnote">Ogni riga mostra lo stesso componente con i token di oggi e con quelli della proposta, nello schema scelto con il bottone in alto.</p>
+
+  <div class="strip">
+    <div class="row hd"><div class="name">Componente</div><div class="cell">Sigrid oggi</div><div class="cell">Proposta</div></div>
+
+    <div class="row"><div class="name">Bottone</div>
+      <div class="cell oggi" data-l="Sigrid oggi"><span class="btn primary">Esporta</span><span class="btn outline">Apri</span><span class="btn ghost">Annulla</span><span class="btn danger">Elimina</span><span class="btn outline focus">Con il fuoco</span><span class="cap">36 px, raggio 4; il bordo è il filetto chiaro.</span></div>
+      <div class="cell prop" data-l="Proposta"><span class="btn primary">Esporta</span><span class="btn outline">Apri</span><span class="btn ghost">Annulla</span><span class="btn danger">Elimina</span><span class="btn outline focus">Con il fuoco</span><span class="cap">32 px, raggio 6; il bordo è quello dei controlli (3:1). Un solo primario pieno per schermata, come oggi.</span></div>
+    </div>
+
+    <div class="row"><div class="name">Badge</div>
+      <div class="cell oggi" data-l="Sigrid oggi"><span class="badge solid">nuovo</span><span class="badge">incompleto</span><span class="badge out">esterno</span><span class="badge destructive">errore</span><span class="cap">Nessun tono di stato oltre al rosso pieno.</span></div>
+      <div class="cell prop" data-l="Proposta"><span class="badge">facoltativo</span><span class="badge" data-tone="ok">completo</span><span class="badge" data-tone="warn">incompleto</span><span class="badge" data-tone="err">bloccato</span><span class="badge" data-tone="info">esterno</span><span class="cap">Un tono ha il suo fondo tenue, la parola e un punto da 6 px: mai il colore da solo.</span></div>
+    </div>
+
+    <div class="row"><div class="name">Tasti</div>
+      <div class="cell oggi" data-l="Sigrid oggi"><span class="k lab"><span class="kbd">Ctrl K</span> Comandi</span><span class="k lab"><span class="kbd">F6</span> Area successiva</span><span class="btn primary sm">Esporta <span class="kbd">Ctrl E</span></span><span class="cap">Testo semplice da 12 px (R5).</span></div>
+      <div class="cell prop" data-l="Proposta"><span class="k lab"><span class="kbd">Ctrl K</span> Comandi</span><span class="k lab"><span class="kbd">F6</span> Area successiva</span><span class="btn primary sm">Esporta <span class="kbd">Ctrl E</span></span><span class="cap">Casella da 20 px con un filetto, carattere a larghezza fissa da 12 px. Il filetto è decorativo: la lettera tiene 4,5:1. Nascosti sul telefono, come oggi.</span></div>
+    </div>
+
+    <div class="row"><div class="name">Campo</div>
+      <div class="cell oggi" data-l="Sigrid oggi"><span class="field"><svg><use href="#i-search"/></svg><span class="ph-t">Cerca per nome</span></span><span class="field focus">server</span></div>
+      <div class="cell prop" data-l="Proposta"><span class="field"><svg><use href="#i-search"/></svg><span class="ph-t">Cerca per nome</span><span class="kbd">Ctrl F</span></span><span class="field focus">server</span></div>
+    </div>
+
+    <div class="row"><div class="name">Selezione a tendina</div>
+      <div class="cell oggi" data-l="Sigrid oggi"><span class="field" style="justify-content:space-between">Tutti i tipi<svg><use href="#i-down"/></svg></span></div>
+      <div class="cell prop" data-l="Proposta"><span class="field" style="justify-content:space-between">Tutti i tipi<svg><use href="#i-down"/></svg></span></div>
+    </div>
+
+    <div class="row"><div class="name">Casella e interruttore</div>
+      <div class="cell oggi" data-l="Sigrid oggi"><span class="lab"><span class="check" data-on="false"></span>Mostra gli esterni</span><span class="lab"><span class="check" data-on="true"><svg><use href="#i-check"/></svg></span>Mostra le code</span><span class="lab"><span class="switch" data-on="false"></span>Animazioni</span><span class="lab"><span class="switch" data-on="true"></span>Segui il flusso</span></div>
+      <div class="cell prop" data-l="Proposta"><span class="lab"><span class="check" data-on="false"></span>Mostra gli esterni</span><span class="lab"><span class="check" data-on="true"><svg><use href="#i-check"/></svg></span>Mostra le code</span><span class="lab"><span class="switch" data-on="false"></span>Animazioni</span><span class="lab"><span class="switch" data-on="true"></span>Segui il flusso</span></div>
+    </div>
+
+    <div class="row"><div class="name">Schede</div>
+      <div class="cell ground oggi" data-l="Sigrid oggi"><span class="ttabs"><span class="ttab" data-cur="page">Logica</span><span class="ttab">Fisica</span><span class="ttab">Eventi</span></span></div>
+      <div class="cell ground prop" data-l="Proposta"><span class="ttabs"><span class="ttab" data-cur="page">Logica</span><span class="ttab">Fisica</span><span class="ttab">Eventi</span></span><span class="cap">Non cambia la forma: la sottolineatura da 2 px nell'accento c'è già in Sigrid (ToolbarTab).</span></div>
+    </div>
+
+    <div class="row"><div class="name">Riga di navigazione scelta</div>
+      <div class="cell ground oggi" data-l="Sigrid oggi"><span class="nav" data-cur="page"><svg><use href="#i-flow"/></svg><span class="t"><b>pay</b><span>azione dell'utente</span></span><span class="count">8</span></span><span class="nav"><svg><use href="#i-box"/></svg><span class="t"><b>web</b><span>componente</span></span></span></div>
+      <div class="cell ground prop" data-l="Proposta"><span class="nav" data-cur="page"><svg><use href="#i-flow"/></svg><span class="t"><b>pay</b><span>azione dell'utente</span></span><span class="count">8</span></span><span class="nav"><svg><use href="#i-box"/></svg><span class="t"><b>web</b><span>componente</span></span></span><span class="cap">Tinta che il motore calcola dall'accento, testo più forte e la barretta di R1, che resta.</span></div>
+    </div>
+
+    <div class="row"><div class="name">Riga di lista scelta</div>
+      <div class="cell oggi" data-l="Sigrid oggi"><span class="lrow" data-sel="true"><span class="t"><b>db/orders</b><span>scrive i dati</span></span><span class="badge">database</span></span><span class="lrow"><span class="t"><b>queue/receipts</b><span>pubblica</span></span></span></div>
+      <div class="cell prop" data-l="Proposta"><span class="lrow" data-sel="true"><span class="t"><b>db/orders</b><span>scrive i dati</span></span><span class="badge" data-tone="info">database</span></span><span class="lrow"><span class="t"><b>queue/receipts</b><span>pubblica</span></span></span></div>
+    </div>
+
+    <div class="row"><div class="name">Nota</div>
+      <div class="cell oggi" data-l="Sigrid oggi"><div class="note"><svg><use href="#i-warn"/></svg><div><b>2 elementi incompleti</b><span>API gateway e nightlyReconcile non hanno tutte le relazioni.</span></div></div></div>
+      <div class="cell prop" data-l="Proposta"><div class="note"><svg><use href="#i-warn"/></svg><div><b>2 elementi incompleti</b><span>API gateway e nightlyReconcile non hanno tutte le relazioni.</span></div></div><span class="cap">Stessi colori di stato di Sigrid; cambia solo il raggio (10 px).</span></div>
+    </div>
+
+    <div class="row"><div class="name">Avviso a scomparsa</div>
+      <div class="cell oggi" data-l="Sigrid oggi"><div class="toast">Mappa esportata in shop-logica.svg <u>Annulla</u></div></div>
+      <div class="cell prop" data-l="Proposta"><div class="toast">Mappa esportata in shop-logica.svg <u>Annulla</u></div><span class="cap">Resta invertito (chiaro nello scuro, scuro nel chiaro), come oggi.</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Il solo script: il cambio di schema. Senza script la pagina resta nello schema scuro.
+(function () {
+  var b = document.getElementById('toggle'), r = document.documentElement;
+  b.addEventListener('click', function () {
+    var light = r.getAttribute('data-scheme') !== 'light';
+    r.setAttribute('data-scheme', light ? 'light' : 'dark');
+    b.setAttribute('aria-pressed', String(light));
+  });
+})();
+</script>
+</body>
+</html>
