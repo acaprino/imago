@@ -64,7 +64,9 @@ says UI work is done. [docs/using-imago.md](docs/using-imago.md) has the rest.
 
 ## Releases
 
-Work happens on `develop`. A release is the pull request develop → main, merged only when the Verify run on develop's tip is
-green. The release workflow runs `npm run verify` on Windows, reads the pinned version from the manifests (never rewriting it),
-sets the tag `v<version>`, and publishes a GitHub Release whose one asset is the already-built npm package,
-`acaprino-imago-<version>.tgz`. See [AGENTS.md](AGENTS.md).
+Work happens on `develop`. The version is raised there (`node .github/scripts/release.mjs bump <patch|minor|major>`, with
+its section in [CHANGELOG.md](CHANGELOG.md)), and a release is the pull request develop → main, merged when its check
+"version and changelog" and Verify are green. The release workflow runs `npm ci`, `npm run verify` and `npm pack` on Windows,
+then publishes the tag `v<version>` and a GitHub Release whose one asset is the npm package, `acaprino-imago-<version>.tgz`,
+with the changelog section as its notes; nothing is committed to `main`. Started by hand on `develop`, it publishes the same
+package as the pre-release `dev-<commit>`. See [AGENTS.md](AGENTS.md).

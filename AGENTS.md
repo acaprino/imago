@@ -7,18 +7,29 @@ title bar, the frame, the commands, the palette, the theme and the look, the not
 Xiox stand on it and bring only their screens, made of Sigrid's components. It is not retired. Its own CSS, renderers and
 tokens, up to v0.4.1, are gone: the look and the components are Sigrid's.
 
-- Two branches, and only two: `main` (what is released) and `develop` (where work is integrated).
-- Work always on `develop`, or on a short branch from `develop` that is merged back into `develop` and then
-  deleted. Never merge or push into `main`, and leave no other branch, locally or on GitHub.
-- A release is the pull request `develop` → `main`, opened and merged by the owner only when the Verify run on `develop`'s
-  tip is green: every merge into `main` is a release (`.github/workflows/release.yml`). `npm run verify` is the build, on
-  Windows; the tag `v<version>` and the GitHub Release (no installer; its one asset is the npm package,
-  `acaprino-imago-<version>.tgz`) are published. Nothing is published when `npm run verify` fails.
-- Every release has a version of its own (the owner, 2026-12-02: a version names one content). The workflow raises it by a
-  patch, or by a minor or major step when the pull request has the label `release:minor` or `release:major`, writes it in
-  `package.json`, `package-lock.json`, `Cargo.toml` and `Cargo.lock` on `main`, tags `v<version>` and brings `main` back
-  into `develop`. A published version is never replaced and its tag never moves. Never change the version or create
-  release tags by hand.
+## Releases
+
+- Two branches, and only two: `main` (what is released) and `develop` (where work is integrated). Work always on
+  `develop`, or on a short branch from `develop` that is merged back into `develop` and then deleted. Leave no other
+  branch, locally or on GitHub.
+- `main` is changed only by the pull request `develop` → `main`, opened and merged by the owner with a merge commit:
+  no push, no squash, no rebase (the ruleset on `main`).
+- A push to `develop` builds nothing. Started by hand on `develop` (`gh workflow run release.yml --ref develop`, or
+  "Run workflow" on GitHub), `.github/workflows/release.yml` (with `release-plan.yml`, `release-desktop.yml` and
+  `release-publish.yml` beside it) runs the release build of `.github/release.json` on Windows (`npm ci`, the browser
+  of the demo's test, `npm run verify`, then `npm pack` into `release/`), with the version the files hold and a quick
+  profile (`lto = false`, `codegen-units = 16`), and publishes the npm package `acaprino-imago-<version>.tgz` as the
+  pre-release `dev-<commit>`; the ten newest are kept. It is a package to try, not a release an app pins.
+- Before the pull request, on `develop`: `node .github/scripts/release.mjs bump <patch|minor|major>` writes the next
+  version in every file `.github/release.json` lists (`package.json`, `package-lock.json`, `Cargo.toml` and the
+  entries of the workspace's crates in `Cargo.lock`), and `CHANGELOG.md` gets its section `## <version>`: what changed
+  for whoever uses the package. The pull request has a body. Its check "version and changelog" refuses it without
+  them; it is merged when that check and Verify are green.
+- The merge runs the same build and publishes the tag `v<version>` and its GitHub Release, whose one asset is the npm
+  package `acaprino-imago-<version>.tgz` (the name the apps' `suite.mjs` downloads; the apps pin the crate
+  `imago-shell` by the same tag), with the `CHANGELOG.md` section as its notes. Nothing is committed to `main`. A
+  published version is never replaced and its tag never moves; nothing is published when the build fails.
+- Never create a tag or a release by hand, and never change a version except with `release.mjs bump` on `develop`.
 - A release of Sigrid or Imago reaches `develop` through `.github/workflows/suite.yml` (the same file in Imago, Mukade,
   Xiox, Muro, Daodan and Chrysalis, with `.github/scripts/suite.mjs`): every day, or with `gh workflow run suite.yml`, it
   moves the pins to their latest releases (the tarball addresses and their lockfile entries, the tag of `imago-shell` and

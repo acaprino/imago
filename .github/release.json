@@ -12,5 +12,15 @@
   "crates": [
     "imago-shell",
     "imago-demo"
-  ]
+  ],
+  "prepare": [
+    "npm ci",
+    "npx playwright install chromium"
+  ],
+  "build": [
+    "npm run verify",
+    "mkdir release",
+    "npm pack --pack-destination release"
+  ],
+  "assets": "files"
 }
