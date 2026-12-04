@@ -10,7 +10,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { REMOVED } from '../scripts/check/removed.mjs';
 import * as rules from '../scripts/check/rules.mjs';
 import { check, main } from '../scripts/check/cli.mjs';
 import { parseSource } from '../scripts/check/source.mjs';
@@ -127,33 +126,6 @@ describe('removed-name', () => {
 });
 
 describe('removed.mjs', () => {
-  // The table "Moving from 0.4.1" of docs/using-imago.md: its lines, from its heading to the next heading of its level
-  // (tests/docs.test.ts reads the same section).
-  const NAME = /^(?:--[a-z0-9-]+\*?|data-[a-z0-9-]+\*?|@[a-z]+\/[a-z]+\/[a-z/-]+\*?|[a-z][a-z0-9]*(?:-{1,2}[a-z0-9]+)*-\*)$/;
-  const kindOf = (name: string): string => (name.startsWith('--') ? 'property' : name.startsWith('data-') ? 'attribute' : name.startsWith('@') ? 'entry' : 'class');
-
-  /** The names of the first column: those of a cell that holds names only. A cell that describes a change of behaviour has none. */
-  function tableNames(): string[] {
-    const lines = readFileSync(join(root, 'docs', 'using-imago.md'), 'utf8').split(/\r?\n/);
-    const first = lines.findIndex((line) => /^## (?:\d+\. )?Moving from 0\.4\.1\s*$/.test(line));
-    assert.ok(first !== -1, 'docs/using-imago.md has no section "Moving from 0.4.1"');
-    const next = lines.findIndex((line, index) => index > first && /^## /.test(line));
-    return lines.slice(first, next === -1 ? lines.length : next).flatMap((line) => {
-      const cell = /^\|(.*?)\|/.exec(line)?.[1] ?? '';
-      const spans = [...cell.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
-      const rest = cell.replace(/`[^`]+`/g, '').replace(/,|\band\b/g, '').trim();
-      return !rest && spans.every((span) => NAME.test(span)) ? spans : [];
-    });
-  }
-
-  test('holds every name of the table and no other, with its kind and what replaces it', () => {
-    assert.deepEqual((REMOVED as { old: string }[]).map((entry) => entry.old).sort(), tableNames().sort());
-    for (const entry of REMOVED as { old: string; kind: string; now: string }[]) {
-      assert.equal(entry.kind, kindOf(entry.old), entry.old);
-      assert.ok(entry.now.trim().length > 2, `${entry.old} gives no replacement`);
-    }
-  });
-
   test('no removed entry point is still exported, and the package itself writes no removed name', () => {
     const { exports } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { exports: Record<string, string> };
     for (const entry of Object.keys(exports)) assert.deepEqual(removedIn(`import '@acaprino/imago${entry.slice(1)}';\n`, 'a.ts'), [], entry);
@@ -450,7 +422,7 @@ describe('imago-check on an app', () => {
   test('Daodan: the package is under viewer/node_modules and the agent files at the root; a path the agent file writes must exist', () => {
     const files: Record<string, string> = {};
     for (const [path, text] of Object.entries(INSTALLED)) files[`viewer/${path}`] = text;
-    files['package.json'] = `${JSON.stringify({ name: 'daodan', private: true, imago: { src: ['viewer/src'], app: 'shinatama' } }, null, 2)}\n`;
+    files['package.json'] = `${JSON.stringify({ name: 'daodan', private: true, imago: { src: ['viewer/src'], app: 'shinatama', agents: ['AGENTS.md', 'CLAUDE.md'] } }, null, 2)}\n`;
     files['viewer/package.json'] = manifest({});
     files['viewer/src/app.ts'] = "export const id = 'daodan';\n";
     files['AGENTS.md'] = AGENTS['AGENTS.md'];

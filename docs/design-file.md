@@ -195,7 +195,7 @@ reads the `"imago"` block of the app's `package.json` ([using-imago.md](using-im
 | `removed-name` | A name the package removed (the table "Moving from 0.4.1"), with what replaces it, in the app's sources and tests |
 | `pin-mismatch` | An npm pin of Imago that is not the asset of a release, a Cargo pin that is not a tag, or the two at different versions |
 | `app-icon` | An icon file that is not the package's, byte for byte |
-| `agent-rules` | `AGENTS.md` or `CLAUDE.md` without the path of this file in the installed package |
+| `agent-rules` | An explicitly configured agent file without the path of this file in the installed package |
 
 An exception is a comment on the line or the line above, `imago-check: allow <rule> — <reason>`; without a reason it allows
 nothing. The program prints every exception it accepted. Every rule fails the run.

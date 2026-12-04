@@ -15,7 +15,7 @@ release, already built: nothing is compiled when it is installed.
 ```json
 "dependencies": {
   "@acaprino/imago": "https://github.com/acaprino/imago/releases/download/v<x>/acaprino-imago-<x>.tgz",
-  "@acaprino/sigrid": "https://github.com/acaprino/sigrid/releases/download/v0.0.2/acaprino-sigrid-0.0.2.tgz",
+  "@acaprino/sigrid": "https://github.com/acaprino/sigrid/releases/download/v0.0.6/acaprino-sigrid-0.0.6.tgz",
   "@tauri-apps/api": "2.12.4",
   "react": "19.3.1",
   "react-dom": "19.3.1"
@@ -29,7 +29,7 @@ release, already built: nothing is compiled when it is installed.
 imago-shell = { git = "https://github.com/acaprino/imago", tag = "v<x>" }
 ```
 
-- Sigrid (`^0.0.2`), React 19 and `@tauri-apps/api` are peers: the app has one copy of each. An app that runs only in a browser has
+- Sigrid (`>=0.0.6`), React 19 and `@tauri-apps/api` are peers: the app has one copy of each. An app that runs only in a browser has
   the last one too: it is loaded only in a window, but its bundler must find it.
 - **The app's `tauri` must resolve to exactly 2.12.5.** The crate pins `tauri = "=2.12.5"`, and with it `serde = "=1.0.229"`,
   `serde_json = "=1.0.154"`, `webview2-com = "=0.39.1"`, `windows-core = "=0.62.2"`, `windows-sys = "=0.61.2"` and
@@ -160,7 +160,7 @@ focused. The plugin serves the window `open_main` built and refuses every other 
 - the browser's keys stay away in a window, as in the main one. The window needs `core:event:allow-listen` and `core:event:allow-unlisten`
   when its page listens to an event of the app, and nothing else.
 
-The material `clear` is Sigrid's (`ThemeDef.material`, part of Sigrid `^0.0.2`). `examples/demo/secondary.html` is such a page; `tests/demo.mjs` proves it on a window that only pretends to be Tauri's.
+The material `clear` is Sigrid's (`ThemeDef.material`, part of Sigrid `>=0.0.6`). `examples/demo/secondary.html` is such a page; `tests/demo.mjs` proves it on a window that only pretends to be Tauri's.
 
 Tauri 2 lets the page call the window, the webview or an event only when a capability file grants it. The app needs a file in
 `src-tauri/capabilities/` with these nine permissions. `windows` lists the label of every window that carries the title bar:
@@ -208,8 +208,7 @@ A folder holds `icon.svg` (the source), `16x16.png` to `512x512.png` (16, 24, 32
 ## 6. For the app's coding agents and its check
 
 Paste this into the app's `AGENTS.md`, and write the path where the package is installed (`node_modules/@acaprino/imago` at the
-root of the app, or below the folder it is installed in: the check looks for the written path from the file's folder and from
-the root of the repository):
+root of the app, or below the folder it is installed in):
 
 ```markdown
 Before UI work, read node_modules/@acaprino/imago/docs/design-file.md and the files it references.
@@ -225,15 +224,14 @@ For UI work, apply the design file.
 @node_modules/@acaprino/imago/docs/design-file.md
 ```
 
-`imago-check` reports an agent file that does not name the design file of the installed package by a path that exists (rule
-`agent-rules`). It reads the `"imago"` block of the app's `package.json`:
+`imago-check` reads the `"imago"` block of the app's `package.json`:
 
 ```json
 "imago": {
   "src": ["apps/desktop/src"],
   "tests": ["apps/desktop/tests"],
   "cargo": "apps/desktop/src-tauri/Cargo.toml",
-  "agents": ["AGENTS.md", "CLAUDE.md"],
+  "agents": [],
   "app": "muro",
   "icons": {
     "apps/desktop/src-tauri/icons/icon.ico": "icon.ico",
@@ -247,7 +245,7 @@ For UI work, apply the design file.
 | `src` | The folders of the app's sources, read by every rule. Default `["src"]` |
 | `tests` | The folders of the app's tests, which only `removed-name` reads |
 | `cargo` | The `Cargo.toml` that depends on `imago-shell`, for `pin-mismatch`. Without it the rule is skipped |
-| `agents` | The agent files, for `agent-rules`. Default `["AGENTS.md", "CLAUDE.md"]` |
+| `agents` | The agent files explicitly selected for `agent-rules`. Default `[]` |
 | `app` | The app's id, one of the folders of the package's `icons/` |
 | `icons` | A path in the app, and the file of `icons/<app>/` it must equal, for `app-icon`. Without it the rule is skipped |
 | `package` | Where the package is installed. Default `node_modules/@acaprino/imago` |

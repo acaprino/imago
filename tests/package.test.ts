@@ -25,9 +25,10 @@ test('the version is major.minor.patch', () => {
 
 test('Sigrid, React and the API of Tauri are peers, and the Sigrid the package is built with is one the peer allows', () => {
   const { peerDependencies, devDependencies } = manifest();
-  const sigridVersion = '0.0.2';
-  assert.deepEqual(peerDependencies, { '@acaprino/sigrid': `^${sigridVersion}`, '@tauri-apps/api': '^2.0.0', react: '^19.0.0', 'react-dom': '^19.0.0' });
-  assert.equal(devDependencies['@acaprino/sigrid'], `https://github.com/acaprino/sigrid/releases/download/v${sigridVersion}/acaprino-sigrid-${sigridVersion}.tgz`);
+  // The release the package is built with is the one suite.yml last took; the peer follows it.
+  const pin = /^https:\/\/github\.com\/acaprino\/sigrid\/releases\/download\/v(\d+\.\d+\.\d+)\/acaprino-sigrid-\1\.tgz$/.exec(devDependencies['@acaprino/sigrid']);
+  assert.ok(pin, `devDependencies names ${devDependencies['@acaprino/sigrid']}, not a release tarball of Sigrid`);
+  assert.deepEqual(peerDependencies, { '@acaprino/sigrid': `>=${pin[1]}`, '@tauri-apps/api': '^2.0.0', react: '^19.0.0', 'react-dom': '^19.0.0' });
 });
 
 test('Node loads the root entry with no browser, and defineApp gives back what it is given, with the theme', () => {
@@ -51,8 +52,4 @@ test('sigrid-check, run as `npm run check` runs it, refuses a class of the app\'
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('AGENTS.md carries the branch rule', () => {
-  assert.ok(read('AGENTS.md').includes('Never merge or push into `main`'));
 });

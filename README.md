@@ -21,10 +21,6 @@ The design system Imago was up to 0.4.1 (CSS, string renderers, tokens, gallery)
 | [docs/desktop-shell.md](docs/desktop-shell.md) | The window techniques, the crate, the wiring order of an app, WebView2 recovery and the rebuilding contract |
 | [docs/verification.md](docs/verification.md) | What has been run on a real window, and what has not |
 
-`tests/docs.test.ts` checks the documents against the code and against the installed Sigrid: every import and every call they
-write, every Rust name, every item the crate re-exports, the permissions of the demo's capability file, every relative link and
-every rule of `imago-check`. It also checks that no document writes a removed name outside the table "Moving from 0.4.1".
-
 ## What is where
 
 | Folder | What |
