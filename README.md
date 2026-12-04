@@ -46,12 +46,12 @@ They compile or test, so GitHub Actions runs them and no developer's machine doe
 | `npm run test:demo` | Opens the built demo in a browser, in both schemes and at the widths where the frame changes, and in a window that pretends to be Tauri's. Its photographs are in `examples/demo/shots/`, and in the artifact `demo-shots` of a run of Verify. |
 | `npm run test:install` | Packs the package as a release gives it, installs it in an empty project and imports it. |
 | `npm test` | The unit tests (`node --test`), the document tests and the tests of `imago-check` included. |
-| `npm run verify` | The checks of CI: all of the above and `cargo test -p imago-shell`. |
+| `npm run verify` | All of the above and `cargo test -p imago-shell`, as the release build runs them. Verify runs them as jobs side by side (`.github/verify.json`). |
 | `npm run icons` | Draws the icons of the apps' executables into `icons/<app>/`, on Windows with the font Segoe UI Variable Display; `-- --check` only compares. |
 | `npm run demo:web` | Builds the demo's page into `examples/demo/dist`. `demo:build` runs it first. |
 | `npm run demo:serve` | Serves the demo's page with Vite, for `npm run demo`. |
 | `npm run demo` | Starts the demo app in development. It builds Rust. |
-| `npm run demo:build` | Builds the demo program with `tauri build`. It is the Verify workflow's `demo` job. |
+| `npm run demo:build` | Builds the demo program with `tauri build`. It is the Verify workflow's `demo-app` job. |
 | `npm run demo:fetch` | Downloads the demo app that the Verify workflow built (the artifact `imago-demo`) to `examples/demo/app/`, from the latest successful run of a push to `develop` and no other (a pull request's artifact is never taken: `capture` starts the program and clicks it). Prints the run and the commit it was built from, and warns when that is not this checkout's `HEAD`; `-- --dry-run` only says which. Needs the `gh` CLI, signed in. |
 | `npm run capture` | Photographs the demo window from the screen in both themes over a dark and a bright window, and drives it with the real mouse. Run `npm run demo:fetch` first. Needs a Windows 11 desktop session. |
 

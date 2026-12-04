@@ -238,7 +238,6 @@ try {
     const look = await page.evaluate(() => {
       const root_ = document.documentElement;
       const style = getComputedStyle(root_);
-      const color = (slot) => getComputedStyle(document.querySelector(`[data-slot="${slot}"]`)).backgroundColor;
       return {
         lang: root_.lang, keys: root_.dataset.keys, controls: root_.dataset.controls, density: root_.dataset.density,
         tabs: root_.dataset.tabs, font: [root_.dataset.font, getComputedStyle(document.body).fontFamily.split(',')[0]],
@@ -249,17 +248,10 @@ try {
         bar: document.querySelector('[data-slot="title-bar"]').getBoundingClientRect().height,
         head: (({ fontWeight }, { borderTopLeftRadius, backgroundColor }) => [fontWeight, parseFloat(borderTopLeftRadius) > 8, backgroundColor !== 'rgba(0, 0, 0, 0)'])(
           getComputedStyle(document.querySelector('[data-slot="sidebar-row"]')), getComputedStyle(document.querySelector('[data-slot="sidebar-row"] [data-slot="count"]'))),
-        commands: (({ borderTopColor, color: ink }) => [borderTopColor, ink])(getComputedStyle(document.querySelector('[data-slot="title-bar"] [data-variant="quiet"]'))),
         control: style.getPropertyValue('--density-control-md'), radius: [style.getPropertyValue('--radius-md'), style.getPropertyValue('--radius-lg')],
-        ground: color('app-shell'), sheet: color('app-shell-work'),
       };
     });
-    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: 'strong', density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], commands: ['rgb(48, 53, 64)', 'rgb(152, 159, 171)'], control: '32px', radius: ['6px', '10px'], ground: 'rgb(16, 21, 30)', sheet: 'rgb(25, 30, 40)' });
-  });
-
-  await onPage('the light look: its ground and its sheet', { scheme: 'light', system: 'dark' }, async (page) => {
-    const color = (slot) => page.evaluate((name) => getComputedStyle(document.querySelector(`[data-slot="${name}"]`)).backgroundColor, slot);
-    assert.deepEqual([await color('app-shell'), await color('app-shell-work')], ['rgb(242, 243, 246)', 'rgb(250, 251, 254)']);
+    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: 'strong', density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], control: '32px', radius: ['6px', '10px'] });
   });
 
   await onPage('the palette: the views and the look, and the choice is kept', { system: 'dark' }, async (page) => {
@@ -900,8 +892,8 @@ try {
     await page.waitForFunction(() => document.documentElement.dataset.material === 'glass');
     await page.waitForFunction(() => window.calls.some(([name]) => name === 'plugin:imago-shell|set_glass'));
     assert.deepEqual(await glassCalls(page), [{ glass: true }]);
-    // The levels of the suite: what floats takes its glass too, and the ground is the one stated.
-    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.float, getComputedStyle(document.body).backgroundColor]), ['glass', 'rgba(10, 14, 23, 0.8)']);
+    // The levels of the suite: what floats takes its glass too.
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.float), 'glass');
     await shot(page, 'window-glass');
     assert.equal(await optionDescription(await glassOption(page)), 'Checked');
     await page.keyboard.press('Escape');

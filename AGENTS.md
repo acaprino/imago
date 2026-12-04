@@ -71,8 +71,9 @@ tokens, up to v0.4.1, are gone: the look and the components are Sigrid's.
 - Never run `cargo build`, `cargo test`, `cargo clippy`, `cargo check`, `cargo run`, `cargo doc`, `tauri dev` or
   `tauri build` on this machine, and never run an npm script that calls them (`npm run verify`, `npm run demo`,
   `npm run demo:build`).
-- Rust is compiled, formatted, linted and tested only by the workflows in `.github/workflows/`. The Verify job runs
-  `cargo fmt --all --check` and `cargo clippy -p imago-shell --all-targets -- -D warnings`, then `npm run verify`.
+- Rust is compiled, formatted, linted and tested only by the workflows in `.github/workflows/`. Verify runs the checks
+  `.github/verify.json` names: `cargo fmt --all --check`, `cargo clippy -p imago-shell --all-targets -- -D warnings`, the
+  parts of `npm run verify` and the demo's build.
   To know whether Rust code is right, push to `develop` and read the run (`gh run watch`, `gh run view --log-failed`).
 - A program needed on this machine (the demo app for a screen capture) is taken from a workflow artifact with
   `npm run demo:fetch` (the latest successful run on `develop`), never built here.

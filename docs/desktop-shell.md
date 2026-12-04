@@ -81,7 +81,7 @@ itself (minimize, maximize, close, drag, zoom, listening to an event) do need pe
 A webview screenshot does not show what Windows composes. Photograph the real window from the screen. Imago's demo app
 (`examples/demo` of the repository `acaprino/imago`) is a small app on the shell in a real window, and `npm run capture` copies
 it from the screen in both themes over a dark and a bright window. The demo is never built on a developer's machine: the
-`demo` job of the Verify workflow builds it and keeps it as the artifact `imago-demo`. Run `npm run demo:fetch` first,
+`demo-app` job of the Verify workflow builds it and keeps it as the artifact `imago-demo`. Run `npm run demo:fetch` first,
 which downloads the artifact of the latest successful run of a push to `develop` to `examples/demo/app/` (never one of a
 pull request, because the capture starts the program and clicks it), says which commit built it and warns when that is
 not the checkout's `HEAD`, then `npm run capture`. (`npm run demo` starts it in development and is for a machine where
