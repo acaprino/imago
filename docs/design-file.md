@@ -138,8 +138,8 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
   what floats `#242935` at 96% in dark; `#F6F7F9` at 88%, `#FFFFFF` at 95% and at 97% in light. A browser has no glass: the command is not there, and nothing is sent.
 - The contrasts below are those of the opaque surfaces. Over the acrylic they are Sigrid's to keep, and Windows draws the
   acrylic as a plain colour where it drops it (an inactive window, battery saver, transparency off, high contrast).
-- Every text has 4.5:1 on what it lies on, and every part of a control 3:1, for the five apps in both schemes
-  (`tests/preset.test.ts`).
+- Every text has 4.5:1 on what it lies on, and every part of a control 3:1, for any one colour in both schemes: Sigrid's
+  engine holds it, and Sigrid's `test/contrast.test.ts` proves it for the five apps' colours and a turn of the wheel.
 - An app of the suite writes no class, no style and no stylesheet. `sigrid-check` with its rule `own-class` is clean on its
   sources, on Imago's `ts/` and on the demo.
 
