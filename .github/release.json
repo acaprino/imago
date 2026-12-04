@@ -14,16 +14,16 @@
     "imago-demo"
   ],
   "prepare": [
-    "npm ci",
-    "npx playwright install chromium"
+    "npm ci"
   ],
   "build": [
-    "npm run verify",
+    "npm run build:package && npx tsc --noEmit",
+    "npm run check",
+    "npm test",
+    "npm run test:install",
+    "cargo test -p imago-shell",
     "mkdir release",
     "npm pack --pack-destination release"
   ],
-  "assets": "files",
-  "cache": [
-    "~/AppData/Local/ms-playwright"
-  ]
+  "assets": "files"
 }

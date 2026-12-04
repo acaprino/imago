@@ -1,33 +1,21 @@
 {
   "jobs": {
-    "rust": {
-      "cargo-workspace": ".",
-      "checks": [
-        "cargo fmt --all --check",
-        "cargo clippy -p imago-shell --all-targets -- -D warnings",
-        "cargo test -p imago-shell"
-      ]
-    },
-    "package": {
+    "checks": {
+      "runner": "ubuntu-latest",
       "prepare": ["npm ci"],
       "checks": [
-        "npm run build",
+        "npm run build:package && npx tsc --noEmit",
         "npm run check",
         "npm test",
         "npm run test:install"
       ]
     },
-    "demo-page": {
-      "cache": ["~/AppData/Local/ms-playwright"],
-      "prepare": ["npm ci", "npx playwright install chromium", "npm run build"],
-      "checks": ["npm run test:demo"],
-      "artifact": { "name": "demo-shots", "path": "examples/demo/shots" }
-    },
-    "demo-app": {
+    "windows": {
       "cargo-workspace": ".",
-      "prepare": ["npm ci"],
-      "checks": ["npm run demo:build"],
-      "artifact": { "name": "imago-demo", "path": "target/debug/imago-demo.exe" }
+      "checks": [
+        "cargo fmt --all --check",
+        "cargo clippy -p imago-shell --all-targets -- -D warnings"
+      ]
     }
   }
 }

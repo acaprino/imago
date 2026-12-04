@@ -16,10 +16,11 @@ tokens, up to v0.4.1, are gone: the look and the components are Sigrid's.
   no push, no squash, no rebase (the ruleset on `main`).
 - A push to `develop` builds nothing. Started by hand on `develop` (`gh workflow run release.yml --ref develop`, or
   "Run workflow" on GitHub), `.github/workflows/release.yml` (with `release-plan.yml`, `release-desktop.yml` and
-  `release-publish.yml` beside it) runs the release build of `.github/release.json` on Windows (`npm ci`, the browser
-  of the demo's test, `npm run verify`, then `npm pack` into `release/`), with the version the files hold and a quick
-  profile (`lto = false`, `codegen-units = 16`), and publishes the npm package `acaprino-imago-<version>.tgz` as the
-  pre-release `dev-<commit>`; the ten newest are kept. It is a package to try, not a release an app pins.
+  `release-publish.yml` beside it) runs the release build of `.github/release.json` on Windows (`npm ci`, the
+  typecheck, `npm run check`, `npm test`, `npm run test:install` and `cargo test -p imago-shell`, then `npm pack` into
+  `release/`), with the version the files hold and a quick profile (`lto = false`, `codegen-units = 16`), runs the job
+  `demo` beside it (the demo's page test and its program), and publishes the npm package `acaprino-imago-<version>.tgz`
+  as the pre-release `dev-<commit>`; the ten newest are kept. It is a package to try, not a release an app pins.
 - Before the pull request, on `develop`: `node .github/scripts/release.mjs bump <patch|minor|major>` writes the next
   version in every file `.github/release.json` lists (`package.json`, `package-lock.json`, `Cargo.toml` and the
   entries of the workspace's crates in `Cargo.lock`), and `CHANGELOG.md` gets its section `## <version>`: what changed
@@ -53,7 +54,22 @@ tokens, up to v0.4.1, are gone: the look and the components are Sigrid's.
 - A new rule or export is written in the documents: the rule in `docs/design-file.md`, the calls in the document
   `docs/design-file.md` names for them.
 - The demo (`examples/demo/src`) is the executable example of an app on the shell. A change to it is proved by
-  `tests/demo.mjs`, at every width where the frame changes and in both schemes, and looked at in the artifact `demo-shots`.
+  `tests/demo.mjs`, at every width where the frame changes and in both schemes, and looked at in the artifact `demo-shots`:
+  both are the job `demo` of the release workflow, not of Verify, so start a release run on `develop`
+  (`gh workflow run release.yml --ref develop`) to see them.
+
+## Minimal checks on develop (the owner, 2026-12-04)
+
+"In develop i test devono essere minimi, sia in termini di tempo che di risorse che di soldi, di costo."
+
+- Verify (`.github/verify.json`) has two jobs. `checks`, on `ubuntu-latest`: the typecheck (`tsc --noEmit` after
+  `build:package`), `npm run check`, `npm test` and `npm run test:install`. `windows`, on `windows-latest` (billed at
+  twice Linux, and kept only because `imago-shell` is Windows-native and does not compile elsewhere): `cargo fmt --all
+  --check` and `cargo clippy -p imago-shell`, with no test and no build.
+- The heavy checks are in the release: `cargo test -p imago-shell` in its build (`.github/release.json`), and the job
+  `demo` of `release.yml`, on Windows, which runs `tests/demo.mjs` in a browser (the artifact `demo-shots`) and builds the
+  demo program (the artifact `imago-demo`). No browser and no app build runs on develop.
+- A new check goes into Verify only when it is fast, cheap and runs on Linux; otherwise it goes into the release.
 
 ## Where the no-build rules apply (the owner, 2026-11-25)
 
@@ -71,12 +87,12 @@ tokens, up to v0.4.1, are gone: the look and the components are Sigrid's.
 - Never run `cargo build`, `cargo test`, `cargo clippy`, `cargo check`, `cargo run`, `cargo doc`, `tauri dev` or
   `tauri build` on this machine, and never run an npm script that calls them (`npm run verify`, `npm run demo`,
   `npm run demo:build`).
-- Rust is compiled, formatted, linted and tested only by the workflows in `.github/workflows/`. Verify runs the checks
-  `.github/verify.json` names: `cargo fmt --all --check`, `cargo clippy -p imago-shell --all-targets -- -D warnings`, the
-  parts of `npm run verify` and the demo's build.
+- Rust is compiled, formatted, linted and tested only by the workflows in `.github/workflows/`. Verify runs
+  `cargo fmt --all --check` and `cargo clippy -p imago-shell --all-targets -- -D warnings` (`.github/verify.json`); the
+  release runs `cargo test -p imago-shell` and builds the demo ("Minimal checks on develop").
   To know whether Rust code is right, push to `develop` and read the run (`gh run watch`, `gh run view --log-failed`).
 - A program needed on this machine (the demo app for a screen capture) is taken from a workflow artifact with
-  `npm run demo:fetch` (the latest successful run on `develop`), never built here.
+  `npm run demo:fetch` (the latest successful release run started on `develop`), never built here.
 - The Node tests and the test of the demo's page (`npm test`, `npm run test:demo`) need the package and the page built, so they
   are compiled and run by the workflows too: see "Nothing is compiled on this machine" below.
 
