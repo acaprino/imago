@@ -28,7 +28,7 @@ test('Sigrid, React and the API of Tauri are peers, and the Sigrid the package i
   // The release the package is built with is the one suite.yml last took; the peer follows it.
   const pin = /^https:\/\/github\.com\/acaprino\/sigrid\/releases\/download\/v(\d+\.\d+\.\d+)\/acaprino-sigrid-\1\.tgz$/.exec(devDependencies['@acaprino/sigrid']);
   assert.ok(pin, `devDependencies names ${devDependencies['@acaprino/sigrid']}, not a release tarball of Sigrid`);
-  assert.deepEqual(peerDependencies, { '@acaprino/sigrid': `^${pin[1]}`, '@tauri-apps/api': '^2.0.0', react: '^19.0.0', 'react-dom': '^19.0.0' });
+  assert.deepEqual(peerDependencies, { '@acaprino/sigrid': `>=${pin[1]}`, '@tauri-apps/api': '^2.0.0', react: '^19.0.0', 'react-dom': '^19.0.0' });
 });
 
 test('Node loads the root entry with no browser, and defineApp gives back what it is given, with the theme', () => {

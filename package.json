@@ -45,7 +45,7 @@
     "vite": "8.3.5"
   },
   "peerDependencies": {
-    "@acaprino/sigrid": "^0.0.6",
+    "@acaprino/sigrid": ">=0.0.6",
     "@tauri-apps/api": "^2.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
