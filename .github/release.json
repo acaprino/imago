@@ -22,5 +22,8 @@
     "mkdir release",
     "npm pack --pack-destination release"
   ],
-  "assets": "files"
+  "assets": "files",
+  "cache": [
+    "~/AppData/Local/ms-playwright"
+  ]
 }
