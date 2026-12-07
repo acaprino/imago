@@ -550,7 +550,7 @@ try {
     const about = page.getByRole('textbox', { name: 'What it is' });
     const daily = page.getByRole('switch', { name: 'Check it every day' });
     await about.fill('A description');
-    await daily.click();
+    await daily.press('Space');
     assert.equal(await field.evaluate((element) => element.isConnected), false);
     await open(page, 'window');
     await name.waitFor({ state: 'hidden' });
@@ -579,7 +579,7 @@ try {
       assert.equal(await name.inputValue(), '', 'saving clears the draft');
       const choice = page.getByRole('switch', { name: 'Check it every day' });
       assert.equal(await choice.isChecked(), true);
-      if (!daily) await choice.click();
+      if (!daily) await choice.press('Space');
       await name.fill(title);
       await add.click();
       await row(title).waitFor();
