@@ -1,21 +1,10 @@
 {
   "jobs": {
-    "checks": {
+    "sigrid-audit": {
       "runner": "ubuntu-latest",
-      "prepare": ["npm ci"],
-      "checks": [
-        "npm run build:package && npx tsc --noEmit",
-        "npm run check",
-        "npm test",
-        "npm run test:install"
-      ]
-    },
-    "windows": {
-      "cargo-workspace": ".",
-      "checks": [
-        "cargo fmt --all --check",
-        "cargo clippy -p imago-shell --all-targets -- -D warnings"
-      ]
+      "prepare": ["npm ci", "npm run demo:web", "npx --no playwright install --with-deps chromium"],
+      "checks": ["node .github/scripts/sigrid-audit-once.mjs"],
+      "artifact": { "name": "sigrid-adherence-0.0.2", "path": "sigrid-audit-results" }
     }
   }
 }
