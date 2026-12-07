@@ -121,7 +121,7 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
   under the view, clear of the sheet, the fill and the border of the item. The status strip is 40 tall and
   its text is that of the body. Commands is quiet: a hairline and muted text.
 - The font is the system's, Segoe UI on Windows: no font is loaded. An app sets none.
-- The whole app uses Sigrid's Calm motion preset with Fluent's curves and durations from 90 to 180 ms. The line of the chosen
+- The whole app uses Sigrid's Calm motion preset with Fluent curves at 90% of Sigrid's durations. The line of the chosen
   view grows from its middle. A person who asked the system for less motion sees none. Presses take effect immediately.
 - Dark until the person chooses. Light, dark and the system's look are the same three commands of the palette in every app, and
   the title bar has one switch for them, before «Commands», in a window and in a browser: an icon, the sun in dark and the moon in

@@ -8,7 +8,9 @@ import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_MOTION_SETTINGS, motionVariables } from '@acaprino/sigrid';
 import { chromium } from 'playwright';
+import { SHELL_MOTION } from '../lib/preset.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'examples', 'demo', 'dist');
@@ -641,7 +643,9 @@ try {
       for (const move of moves) move.finish();
       return { before, each, during, middle: Math.abs(parseFloat(transformOrigin) - parseFloat(width) / 2) < 1, after: scaled() };
     });
-    assert.deepEqual([line.before, line.each, line.middle, line.after], [[1, 0], [['scale', 180, 'cubic-bezier(0, 0, 0, 1)'], ['scale', 180, 'cubic-bezier(0, 0, 0, 1)']], true, [0, 1]]);
+    const motion = motionVariables(SHELL_MOTION, { ...DEFAULT_MOTION_SETTINGS, ...SHELL_MOTION.settings });
+    const scaleTransition = ['scale', parseFloat(motion['--motion-t-tab-pill']), motion['--motion-ease-enter']];
+    assert.deepEqual([line.before, line.each, line.middle, line.after], [[1, 0], [scaleTransition, scaleTransition], true, [0, 1]]);
     for (const scale of line.during) assert.ok(scale > 0 && scale < 1, `the two lines are at ${line.during.join(' and ')}`);
     // So that the test below can fail: what moves by script is loaded here.
     assert.ok(scripts.some((script) => MOTION.test(script)), `nothing of the motion was loaded: ${scripts.join(' ')}`);

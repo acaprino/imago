@@ -11,12 +11,13 @@ const HOOKS = {
   controls: 'strong',
   tabs: 'bold',
   statusStrip: 'tall',
+  material: 'solid',
 } satisfies Partial<ThemeDef>;
 
 /** The tone as the colours are written: Sigrid's default one would make them more saturated. */
 export const SHELL_TONE: ThemeTone = { intensity: 'theme', light: 'theme' };
 
-/** How the suite moves: Xiox's times, 180 ms for the line under a view, and of Sigrid's curves the nearest to that line's. */
+/** How the suite moves: Sigrid's Calm preset with Fluent curves at 90% of Sigrid's durations. */
 export const SHELL_MOTION = { ease: 'fluent', pace: 0.9, settings: { preset: 'calm' } } as const;
 
 /** Puts on the page what is not the theme's. The bold tabs are at 700, which the system's font has and Sigrid's do not. */
