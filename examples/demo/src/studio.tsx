@@ -135,13 +135,9 @@ const SOUND_TEXT = {
 const COLOR_MATCH_TEXT = {
   color: 'Theme color',
   spot: 'Spot color',
+  auto: 'Automatic',
   own: 'Pick any color',
   none: 'None',
-  kinds: {
-    quiet: 'Quiet',
-    balanced: 'Balanced',
-    loud: 'Loud',
-  },
   sample: {
     action: 'Save',
     chosen: 'Inbox',
@@ -187,10 +183,11 @@ function LookTab({ sound, onSound }: StudioProps) {
       <ColorMatch
         colors={SUITE_APPS.map((preset) => ({ color: preset.color, label: preset.label }))}
         color={look.accent}
-        spot={look.spot === undefined ? 'balanced' : look.spot === 'none' ? null : look.spot}
+        harmony={look.theme.harmony}
+        spot={look.spot === 'none' ? null : look.spot}
         scheme={look.scheme}
         onColor={(accent) => look.set({ accent })}
-        onSpot={(spot) => look.set({ spot: spot === null ? 'none' : spot })}
+        onSpot={(spot) => look.set({ spot: spot === undefined ? null : spot ?? 'none' })}
         text={COLOR_MATCH_TEXT}
       />
 

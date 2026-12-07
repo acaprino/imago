@@ -4,10 +4,10 @@
 // Layouts), a real click maximizing and restoring, Ctrl+= twice and the zoom kept across a restart. The window is raised
 // above every other for the run and closed at the end.
 //
-// Usage: npm run demo:fetch   (once, and after a change the Verify workflow has built)   then   npm run capture
-// The demo app is never built on this machine: the Verify workflow builds it and keeps it as the artifact
-// `imago-demo`, and `npm run demo:fetch` puts the one of the latest successful run on develop in examples/demo/app/
-// (examples/demo/fetch.mjs: never an artifact of a pull request) and says which commit built it. IMAGO_DEMO_EXE names
+// Usage: npm run demo:fetch   (once, and after a change a release run has built)   then   npm run capture
+// The demo app is never built on this machine: the release workflow builds it (its job `demo`) and keeps it as the
+// artifact `imago-demo`, and `npm run demo:fetch` puts the one of the latest successful release run started on develop in
+// examples/demo/app/ (examples/demo/fetch.mjs: never an artifact of a pull request) and says which commit built it. IMAGO_DEMO_EXE names
 // another file.
 // Output: examples/demo/captures/<theme>-<over-dark|over-bright>.png (four), snap-layouts-*.png, and the title-bar
 // pixel of each on the console. The exit code is 1 when a check fails.
@@ -357,7 +357,7 @@ async function restart(fixture, base, saved) {
 // ---- run -------------------------------------------------------------------------------------------------------------
 
 if (!existsSync(exe)) {
-  console.error(`No demo app at ${exe}. Take the one the Verify workflow built: npm run demo:fetch`);
+  console.error(`No demo app at ${exe}. Take the one a release run built: npm run demo:fetch`);
   process.exit(1);
 }
 if (screen('state').locked) {

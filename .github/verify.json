@@ -1,0 +1,21 @@
+{
+  "jobs": {
+    "checks": {
+      "runner": "ubuntu-latest",
+      "prepare": ["npm ci"],
+      "checks": [
+        "npm run build:package && npx tsc --noEmit",
+        "npm run check",
+        "npm test",
+        "npm run test:install"
+      ]
+    },
+    "windows": {
+      "cargo-workspace": ".",
+      "checks": [
+        "cargo fmt --all --check",
+        "cargo clippy -p imago-shell --all-targets -- -D warnings"
+      ]
+    }
+  }
+}

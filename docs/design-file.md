@@ -94,10 +94,10 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
   the accent is that hue where each scheme reads it best, one for dark and one for light, the grays take the hue of the suite's
   slate ground, and every contrast is held. Imago computes no colour of its own. An app writes no other colour, size, radius or
   space. While the app runs `useLook` changes the colour and the whole window follows (a preview, a page of the look, the demo).
-- A second colour, the spot, marks what asks for attention now and is neither the action nor a status (what is not read yet,
-  what is due today). No app computes it: Sigrid's engine works it out from the accent by its place on the colour wheel, the
-  split complement, and holds its contrast in both schemes. An app may name another with `spot` (`quiet`, `loud`, a colour
-  of its own as `#rrggbb`), or `none` to stay with one colour.
+- A second colour, the spot, marks what asks for attention now, such as unread items or a due date. Sigrid derives it from
+  the accent using complementary harmony and holds its contrast in both schemes. An app can choose `quiet` for an
+  analogous spot. `balanced` and `loud` use a complementary spot. Set `spot` to `#rrggbb` for a custom colour or to `none`
+  for one colour.
 - Two planes: the ground, which carries the title bar and the sidebar, and one sheet laid on it.
 
 | | Dark | Light |
@@ -121,7 +121,7 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
   under the view, clear of the sheet, the fill and the border of the item. The status strip is 40 tall and
   its text is that of the body. Commands is quiet: a hairline and muted text.
 - The font is the system's, Segoe UI on Windows: no font is loaded. An app sets none.
-- The whole app uses Sigrid's Calm motion preset with Fluent's curves and durations from 90 to 180 ms. The line of the chosen
+- The whole app uses Sigrid's Calm motion preset with Fluent curves at 90% of Sigrid's durations. The line of the chosen
   view grows from its middle. A person who asked the system for less motion sees none. Presses take effect immediately.
 - Dark until the person chooses. Light, dark and the system's look are the same three commands of the palette in every app, and
   the title bar has one switch for them, before «Commands», in a window and in a browser: an icon, the sun in dark and the moon in
@@ -138,8 +138,8 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
   what floats `#242935` at 96% in dark; `#F6F7F9` at 88%, `#FFFFFF` at 95% and at 97% in light. A browser has no glass: the command is not there, and nothing is sent.
 - The contrasts below are those of the opaque surfaces. Over the acrylic they are Sigrid's to keep, and Windows draws the
   acrylic as a plain colour where it drops it (an inactive window, battery saver, transparency off, high contrast).
-- Every text has 4.5:1 on what it lies on, and every part of a control 3:1, for the five apps in both schemes
-  (`tests/preset.test.ts`).
+- Every text has 4.5:1 on what it lies on, and every part of a control 3:1, for any one colour in both schemes: Sigrid's
+  engine holds it, and Sigrid's `test/contrast.test.ts` proves it for the five apps' colours and a turn of the wheel.
 - An app of the suite writes no class, no style and no stylesheet. `sigrid-check` with its rule `own-class` is clean on its
   sources, on Imago's `ts/` and on the demo.
 

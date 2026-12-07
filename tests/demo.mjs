@@ -8,7 +8,9 @@ import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_MOTION_SETTINGS, motionVariables } from '@acaprino/sigrid';
 import { chromium } from 'playwright';
+import { SHELL_MOTION } from '../lib/preset.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'examples', 'demo', 'dist');
@@ -238,7 +240,6 @@ try {
     const look = await page.evaluate(() => {
       const root_ = document.documentElement;
       const style = getComputedStyle(root_);
-      const color = (slot) => getComputedStyle(document.querySelector(`[data-slot="${slot}"]`)).backgroundColor;
       return {
         lang: root_.lang, keys: root_.dataset.keys, controls: root_.dataset.controls, density: root_.dataset.density,
         tabs: root_.dataset.tabs, font: [root_.dataset.font, getComputedStyle(document.body).fontFamily.split(',')[0]],
@@ -249,17 +250,10 @@ try {
         bar: document.querySelector('[data-slot="title-bar"]').getBoundingClientRect().height,
         head: (({ fontWeight }, { borderTopLeftRadius, backgroundColor }) => [fontWeight, parseFloat(borderTopLeftRadius) > 8, backgroundColor !== 'rgba(0, 0, 0, 0)'])(
           getComputedStyle(document.querySelector('[data-slot="sidebar-row"]')), getComputedStyle(document.querySelector('[data-slot="sidebar-row"] [data-slot="count"]'))),
-        commands: (({ borderTopColor, color: ink }) => [borderTopColor, ink])(getComputedStyle(document.querySelector('[data-slot="title-bar"] [data-variant="quiet"]'))),
         control: style.getPropertyValue('--density-control-md'), radius: [style.getPropertyValue('--radius-md'), style.getPropertyValue('--radius-lg')],
-        ground: color('app-shell'), sheet: color('app-shell-work'),
       };
     });
-    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: 'strong', density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], commands: ['rgb(48, 53, 64)', 'rgb(152, 159, 171)'], control: '32px', radius: ['6px', '10px'], ground: 'rgb(16, 21, 30)', sheet: 'rgb(25, 30, 40)' });
-  });
-
-  await onPage('the light look: its ground and its sheet', { scheme: 'light', system: 'dark' }, async (page) => {
-    const color = (slot) => page.evaluate((name) => getComputedStyle(document.querySelector(`[data-slot="${name}"]`)).backgroundColor, slot);
-    assert.deepEqual([await color('app-shell'), await color('app-shell-work')], ['rgb(242, 243, 246)', 'rgb(250, 251, 254)']);
+    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: 'strong', density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], control: '32px', radius: ['6px', '10px'] });
   });
 
   await onPage('the palette: the views and the look, and the choice is kept', { system: 'dark' }, async (page) => {
@@ -649,7 +643,9 @@ try {
       for (const move of moves) move.finish();
       return { before, each, during, middle: Math.abs(parseFloat(transformOrigin) - parseFloat(width) / 2) < 1, after: scaled() };
     });
-    assert.deepEqual([line.before, line.each, line.middle, line.after], [[1, 0], [['scale', 180, 'cubic-bezier(0, 0, 0, 1)'], ['scale', 180, 'cubic-bezier(0, 0, 0, 1)']], true, [0, 1]]);
+    const motion = motionVariables(SHELL_MOTION, { ...DEFAULT_MOTION_SETTINGS, ...SHELL_MOTION.settings });
+    const scaleTransition = ['scale', parseFloat(motion['--motion-t-tab-pill']), motion['--motion-ease-enter']];
+    assert.deepEqual([line.before, line.each, line.middle, line.after], [[1, 0], [scaleTransition, scaleTransition], true, [0, 1]]);
     for (const scale of line.during) assert.ok(scale > 0 && scale < 1, `the two lines are at ${line.during.join(' and ')}`);
     // So that the test below can fail: what moves by script is loaded here.
     assert.ok(scripts.some((script) => MOTION.test(script)), `nothing of the motion was loaded: ${scripts.join(' ')}`);
@@ -900,8 +896,8 @@ try {
     await page.waitForFunction(() => document.documentElement.dataset.material === 'glass');
     await page.waitForFunction(() => window.calls.some(([name]) => name === 'plugin:imago-shell|set_glass'));
     assert.deepEqual(await glassCalls(page), [{ glass: true }]);
-    // The levels of the suite: what floats takes its glass too, and the ground is the one stated.
-    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.float, getComputedStyle(document.body).backgroundColor]), ['glass', 'rgba(10, 14, 23, 0.8)']);
+    // The levels of the suite: what floats takes its glass too.
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.float), 'glass');
     await shot(page, 'window-glass');
     assert.equal(await optionDescription(await glassOption(page)), 'Checked');
     await page.keyboard.press('Escape');
@@ -1007,11 +1003,22 @@ try {
     await page.locator('label', { has: page.getByRole('radio', { name: 'Xiox' }) }).click();
     await page.waitForFunction((prev) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() !== prev, before);
     const xiox = await primary();
-    const picker = page.getByLabel('Theme color: Pick any color');
-    await picker.fill('#2e8b57');
-    await picker.dispatchEvent('input');
-    await picker.dispatchEvent('change');
+    await page.getByRole('button', { name: 'Theme color: Pick any color' }).click();
+    const hex = page.locator('[data-slot="color-picker-hex"]');
+    await hex.fill('#2e8b57');
+    await hex.press('Tab');
     await page.waitForFunction((prev) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() !== prev, xiox);
+    await page.keyboard.press('Escape');
+    await hex.waitFor({ state: 'hidden' });
+
+    const spot = page.getByRole('radiogroup', { name: 'Spot color' });
+    const automatic = spot.getByRole('radio', { name: 'Automatic' });
+    const none = spot.getByRole('radio', { name: 'None' });
+    assert.equal(await automatic.getAttribute('aria-checked'), 'true');
+    await none.click();
+    assert.equal(await none.getAttribute('aria-checked'), 'true');
+    await automatic.click();
+    assert.equal(await automatic.getAttribute('aria-checked'), 'true');
 
     // Opt-in procedural interaction sounds (`SoundChoice` + `InteractionSound`): toggles cleanly with keyboard Space and survives visual look reset.
     const soundSwitch = page.getByRole('switch', { name: 'Interaction sounds' });

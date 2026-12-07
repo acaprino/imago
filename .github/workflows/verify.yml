@@ -1,5 +1,22 @@
 name: Verify
 
+# The checks of the app: every push to develop, every pull request into develop, and by hand. The pull request into main
+# is not run: it is the commit the push to develop has just verified.
+# What is checked is the app's own, in .github/verify.json; this file is the same in every app of the suite.
+#   jobs       one job each, side by side, by name:
+#     runner           the GitHub runner (default windows-latest)
+#     cargo-workspace  the folder of the Cargo workspace the checks compile: Rust's toolchain and the cache of its
+#                      compiled dependencies (not the app's own crates); none when not set
+#     cache            folders the checks fill and reuse (a browser Playwright downloads), kept between runs
+#     sources          commands that bring code from outside the repository (another repository beside it), run before
+#                      the caches with the job's env, so that cargo-workspace can name a workspace there
+#     env              variables of the job
+#     prepare          commands run first, in order; the first that fails stops the job (npm ci)
+#     checks           the checks, in order: every one runs even after one fails, and the job fails when one did
+#     artifact         {name, path}: files kept 14 days, uploaded even when a check failed (screenshots, a program)
+# A check is the app's own code or one of the suite's tools (sigrid-check, imago-check): an app does not check the
+# source of Sigrid or Imago, whose rules their tools carry for every app.
+
 on:
   push:
     branches: [develop]
@@ -11,187 +28,144 @@ permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.ref }}
+  group: verify-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Verify (Windows x64)
-    runs-on: windows-latest
-    timeout-minutes: 30
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/verify.json
+          sparse-checkout-cone-mode: false
+      - id: plan
+        shell: node {0}
+        run: |
+          const { readFileSync, appendFileSync } = require('node:fs');
+          const { jobs } = JSON.parse(readFileSync('.github/verify.json', 'utf8'));
+          const include = Object.entries(jobs).map(([name, job]) => ({
+            name, runner: job.runner ?? 'windows-latest', workspace: job['cargo-workspace'] ?? '',
+            cache: (job.cache ?? []).join('\n'), sources: (job.sources ?? []).join('\n'), config: JSON.stringify(job),
+            artifact: job.artifact?.name ?? '', paths: [job.artifact?.path ?? []].flat().join('\n'),
+          }));
+          if (!include.length) throw Error('.github/verify.json has no jobs');
+          appendFileSync(process.env.GITHUB_OUTPUT, `jobs=${JSON.stringify({ include })}\n`);
+
+  check:
+    needs: plan
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env:
+      CARGO_TERM_COLOR: always
+      # No incremental state: the cache stays smaller, and the same for the same inputs.
+      CARGO_INCREMENTAL: '0'
+      GH_TOKEN: ${{ github.token }}
+      JOB: ${{ matrix.config }}
     defaults:
       run:
         shell: pwsh
-    env:
-      CARGO_TERM_COLOR: always
-      # No incremental state: the cached target stays smaller, and the same for the same inputs.
-      CARGO_INCREMENTAL: '0'
-
     steps:
-      - name: Check out sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up pinned Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # npm's downloads are kept between runs where the app commits a lockfile.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
+          node-version: 24
+          cache: ${{ hashFiles('**/package-lock.json') != '' && 'npm' || '' }}
+          cache-dependency-path: '**/package-lock.json'
 
-      # rustup resolves and installs the channel, components and target in rust-toolchain.toml.
-      - name: Set up pinned Rust toolchain
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      # The code the checks take from outside the repository, before the caches: a Cargo workspace there is cached like
+      # one of the repository. The job's variables hold for these commands; the step Environment gives them to the rest.
+      - name: Sources
+        if: matrix.sources != ''
+        run: |
+          $job = $env:JOB | ConvertFrom-Json
+          if ($job.env) { $job.env.PSObject.Properties | ForEach-Object { [Environment]::SetEnvironmentVariable($_.Name, "$($_.Value)") } }
+          foreach ($command in @($job.sources)) {
+            if (-not $command) { continue }
+            Write-Host "> $command"
+            if ($IsWindows) { cmd /c $command } else { bash -c $command }
+            if ($LASTEXITCODE) { exit 1 }
+          }
+
+      # rustup installs the channel, components and targets of rust-toolchain.toml, where there is one, before the
+      # cache reads the compiler's version.
+      - name: Rust toolchain
+        if: matrix.workspace != ''
+        working-directory: ${{ matrix.workspace }}
         run: rustup show active-toolchain
 
-      # The key of the cargo cache has two parts. The compiler: the image moves stable Rust from time to time, every artifact of
-      # the old one is then useless, and a key without it would still hit and never be saved again. The dependencies: the source
-      # and checksum lines of Cargo.lock, not the whole file, which also holds the version of the workspace's own crates and
-      # which the release rewrites each time: the whole file would start a new cache after every release.
-      - name: Cargo cache key
-        id: cargo-key
-        run: |
-          $info = rustc -vV
-          if ($LASTEXITCODE) { exit 1 }
-          $release = ($info | Select-String '^release: (\S+)').Matches[0].Groups[1].Value
-          $commit = ($info | Select-String '^commit-hash: (\w{9})').Matches[0].Groups[1].Value
-          $pins = Select-String -Path Cargo.lock -Pattern '^(source|checksum) = ' | ForEach-Object Line
-          $lock = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($pins -join "`n"))).Substring(0, 20).ToLower()
-          "toolchain=$release-$commit" >> $env:GITHUB_OUTPUT
-          "lock=$lock" >> $env:GITHUB_OUTPUT
+      # Only the compiled dependencies are kept, not the app's own crates; one cache for each job, which compile
+      # different things side by side.
+      - name: Rust dependencies
+        if: matrix.workspace != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ matrix.workspace }}
+          key: verify-${{ matrix.name }}
 
-      # Clippy and the tests of `npm run verify` build into the same target, so one cache serves both. When the lock moves, the
-      # restore key starts from the last build and cargo compiles only what changed.
-      - name: Restore the compiled Rust dependencies
+      # The newest copy is restored, and a new one saved after every run.
+      - name: Cache folders
+        if: matrix.cache != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            target
-          key: ${{ runner.os }}-cargo-verify-${{ steps.cargo-key.outputs.toolchain }}-${{ steps.cargo-key.outputs.lock }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-verify-${{ steps.cargo-key.outputs.toolchain }}-
+          path: ${{ matrix.cache }}
+          key: verify-${{ matrix.name }}-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: verify-${{ matrix.name }}-${{ runner.os }}-
 
-      - name: Install dependencies
-        run: npm ci
-
-      # The browser Playwright downloads is kept between runs, keyed on the version of playwright-core. The install below still
-      # runs: it finds the restored browser and downloads only what the folder lacks. It is saved right after the install and
-      # not at the end of the job, because the steps after it can be red, and a cache saved only by a green job would never be made.
-      - name: Restore the browser
-        id: browser
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/AppData/Local/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('node_modules/playwright-core/package.json') }}
-
-      # The test of the demo page drives a browser.
-      - name: Install the browser
-        run: npx playwright install chromium
-
-      - name: Keep the browser
-        if: steps.browser.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/AppData/Local/ms-playwright
-          key: ${{ steps.browser.outputs.cache-primary-key }}
-
-      # The toolchain file installs rustfmt and clippy. This is the only place Rust is formatted and linted: nobody
-      # runs them on a developer's machine.
-      - name: Check the Rust formatting
-        run: cargo fmt --all --check
-
-      - name: Lint the Rust
-        run: cargo clippy -p imago-shell --all-targets -- -D warnings
-
-      - name: Verify
-        run: npm run verify
-
-      # The page as the browser drew it, also when a test is red: gh run download <run> --name demo-shots
-      - name: Keep the photographs of the demo page
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: demo-shots
-          path: examples/demo/shots
-          if-no-files-found: ignore
-          retention-days: 30
-
-  # The demo app is never built on a developer's machine: this job builds it, which is also the only place its Rust
-  # is compiled, and keeps the program for the screen capture. `npm run demo:fetch` takes it from the latest successful
-  # run on develop, never from a pull request's, and `npm run capture` photographs it.
-  demo:
-    name: Demo app (Windows x64)
-    runs-on: windows-latest
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: pwsh
-    env:
-      CARGO_TERM_COLOR: always
-      # No incremental state: the cached target stays smaller, and the same for the same inputs.
-      CARGO_INCREMENTAL: '0'
-
-    steps:
-      - name: Check out sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up pinned Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      # rustup resolves and installs the channel, components and target in rust-toolchain.toml.
-      - name: Set up pinned Rust toolchain
-        run: rustup show active-toolchain
-
-      # The key of the cargo cache: the compiler and the dependencies Cargo.lock pins, as in the job above.
-      - name: Cargo cache key
-        id: cargo-key
+      # The variables of the job. On Windows also the rc.exe of the newest Windows SDK that has one, for the resources
+      # Tauri's build scripts compile (embed-resource): its own lookup can name one that is not there.
+      - name: Environment
         run: |
-          $info = rustc -vV
-          if ($LASTEXITCODE) { exit 1 }
-          $release = ($info | Select-String '^release: (\S+)').Matches[0].Groups[1].Value
-          $commit = ($info | Select-String '^commit-hash: (\w{9})').Matches[0].Groups[1].Value
-          $pins = Select-String -Path Cargo.lock -Pattern '^(source|checksum) = ' | ForEach-Object Line
-          $lock = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($pins -join "`n"))).Substring(0, 20).ToLower()
-          "toolchain=$release-$commit" >> $env:GITHUB_OUTPUT
-          "lock=$lock" >> $env:GITHUB_OUTPUT
+          $job = $env:JOB | ConvertFrom-Json
+          if ($job.env) { $job.env.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value)" >> $env:GITHUB_ENV } }
+          if ($IsWindows -and -not $env:RC_x86_64_pc_windows_msvc) {
+            $rc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\rc.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+            if ($rc) { "RC_x86_64_pc_windows_msvc=$($rc.FullName)" >> $env:GITHUB_ENV }
+          }
 
-      # Its own cache, apart from the Verify job's: this job builds the demo app (the feature custom-protocol, other features of
-      # Tauri and the crates under it) while the other one checks and tests, and the two run together.
-      - name: Restore the compiled Rust dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            target
-          key: ${{ runner.os }}-cargo-demo-${{ steps.cargo-key.outputs.toolchain }}-${{ steps.cargo-key.outputs.lock }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-demo-${{ steps.cargo-key.outputs.toolchain }}-
+      - name: Prepare
+        run: |
+          foreach ($command in @(($env:JOB | ConvertFrom-Json).prepare)) {
+            if (-not $command) { continue }
+            Write-Host "> $command"
+            if ($IsWindows) { cmd /c $command } else { bash -c $command }
+            if ($LASTEXITCODE) { exit 1 }
+          }
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Checks
+        run: |
+          $failed = @()
+          foreach ($command in @(($env:JOB | ConvertFrom-Json).checks)) {
+            if (-not $command) { continue }
+            Write-Host "::group::$command"
+            if ($IsWindows) { cmd /c $command } else { bash -c $command }
+            $code = $LASTEXITCODE
+            Write-Host '::endgroup::'
+            if ($code) { Write-Host "::error::$command exited with $code"; $failed += $command }
+          }
+          if ($failed) { exit 1 }
 
-      # The restored target holds the previous commit's program: a build that fails must not leave it to be kept as this commit's.
-      - name: Remove the previous build's files
-        run: Remove-Item target/debug/imago-demo.exe -Force -ErrorAction SilentlyContinue
-
-      - name: Build the demo app
-        run: npm run demo:build
-
-      - name: Keep the demo app for the screen capture
+      - name: Artifact
+        if: ${{ !cancelled() && matrix.artifact != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: imago-demo
-          path: target/debug/imago-demo.exe
-          if-no-files-found: error
-          retention-days: 30
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.paths }}
+          if-no-files-found: warn
+          retention-days: 14

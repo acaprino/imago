@@ -1,6 +1,6 @@
 // The look of the suite, after Xiox: a theme of Sigrid's engine, made from the one colour of an app. Imago computes no colour:
 // it names the suite's choices (the ground's hue, the corners, the keys, the borders, the tabs) and Sigrid does the rest.
-import { applyDensity, applyFont, colorTheme, SYSTEM_FONT, type ThemeDef, type ThemeTone } from '@acaprino/sigrid';
+import { applyDensity, applyFont, colorTheme, spotOf, SYSTEM_FONT, type ThemeDef, type ThemeTone } from '@acaprino/sigrid';
 
 // What the suite asks of Sigrid by name, beside its colours. Each is a choice Sigrid leaves off: the theme's own here, then
 // the tone, then what is put on the page.
@@ -11,12 +11,13 @@ const HOOKS = {
   controls: 'strong',
   tabs: 'bold',
   statusStrip: 'tall',
+  material: 'solid',
 } satisfies Partial<ThemeDef>;
 
 /** The tone as the colours are written: Sigrid's default one would make them more saturated. */
 export const SHELL_TONE: ThemeTone = { intensity: 'theme', light: 'theme' };
 
-/** How the suite moves: Xiox's times, 180 ms for the line under a view, and of Sigrid's curves the nearest to that line's. */
+/** How the suite moves: Sigrid's Calm preset with Fluent curves at 90% of Sigrid's durations. */
 export const SHELL_MOTION = { ease: 'fluent', pace: 0.9, settings: { preset: 'calm' } } as const;
 
 /** Puts on the page what is not the theme's. The bold tabs are at 700, which the system's font has and Sigrid's do not. */
@@ -31,6 +32,7 @@ export function dress(root: HTMLElement): void {
  */
 // design-check-ignore-next-line color-value: the hue of the suite's ground, which Sigrid's engine turns into its grays
 const GROUND = '#1a202c';
+const SPOT_HARMONY = 'complementary';
 
 /**
  * The theme of an app, from its one colour. Sigrid's engine does all of it: the accent of each scheme from the colour's hue
@@ -39,8 +41,20 @@ const GROUND = '#1a202c';
  * choices the suite takes.
  */
 export function shellTheme({ id, name, accent, spot }: { id: string; name: string; accent: string; spot?: string | undefined }): ThemeDef {
-  const named = spot === undefined ? {} : { spot: spot.toLowerCase() === 'none' ? null : spot.toLowerCase() };
-  return { ...colorTheme({ id, label: name, color: accent, accentAt: 'scheme', ground: GROUND, ...named }), ...HOOKS };
+  let spotColor: string | null | undefined = spot?.toLowerCase();
+  switch (spotColor) {
+    case 'quiet':
+      spotColor = spotOf({ color: accent, harmony: 'analogous' });
+      break;
+    case 'balanced':
+    case 'loud':
+      spotColor = spotOf({ color: accent, harmony: SPOT_HARMONY });
+      break;
+    case 'none':
+      spotColor = null;
+      break;
+  }
+  return { ...colorTheme({ id, label: name, color: accent, accentAt: 'scheme', ground: GROUND, harmony: SPOT_HARMONY, spot: spotColor }), ...HOOKS };
 }
 
 /** The accent of an app in each scheme, as Sigrid's engine states it before it holds the contrast: for an app's own drawing of its colour. */
