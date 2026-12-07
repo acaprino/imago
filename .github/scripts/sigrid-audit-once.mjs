@@ -142,7 +142,7 @@ try {
             const report = await page.evaluate(auditPage, { touch });
             views.push({ screen: screen.id, width, scheme, ...report });
             console.log(label, report.elements, 'elements,', report.findings.length, 'findings');
-            if (['items', 'details', 'new', 'studio-look'].includes(screen.id)) {
+            if (['items', 'details', 'new', 'failure', 'studio-look'].includes(screen.id)) {
               await page.screenshot({ path: output + '/' + label + '.png' });
             }
           } catch (error) {
@@ -151,11 +151,29 @@ try {
         }
         try {
           await show(page, { command: 'Go to New item' }, scheme);
+          const routes = page.locator(touch ? '[data-slot="app-shell-bottom"]' : '[data-slot="title-bar"]');
           const title = page.getByRole('textbox', { name: 'Name', exact: true });
           await title.fill('Draft continuity example');
-          await go(page, 'Go to Items');
-          await go(page, 'Go to New item');
-          flows.push({ width, scheme, draftRestored: await title.inputValue() === 'Draft continuity example' });
+          await routes.getByRole('button', { name: /^Items(?:\s*\d+)?$/i }).click();
+          await page.getByRole('list', { name: 'Items', exact: true }).waitFor();
+          await title.waitFor({ state: 'hidden' });
+          await routes.getByRole('button', { name: 'New item', exact: true }).click();
+          const draftRestored = await title.inputValue() === 'Draft continuity example';
+
+          await title.fill('Audit undo sample');
+          await page.getByRole('button', { name: 'Add the item', exact: true }).click();
+          const added = page.getByRole('button', { name: /^Audit undo sample/ });
+          await added.waitFor();
+          await page.locator('[data-slot="app-shell-content"]').focus();
+          await page.keyboard.press('z');
+          const keyboardUndo = await added.waitFor({ state: 'hidden', timeout: 500 }).then(() => true, () => false);
+          let noticeUndo = false;
+          if (!keyboardUndo) {
+            await page.getByRole('button', { name: /^Undo/ }).click();
+            await added.waitFor({ state: 'hidden' });
+            noticeUndo = true;
+          }
+          flows.push({ width, scheme, draftRestored, keyboardUndo, noticeUndo });
         } catch (error) {
           errors.push({ screen: 'draft-continuity', width, scheme, error: error.message });
         }
