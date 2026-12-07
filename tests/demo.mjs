@@ -19,8 +19,8 @@ rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 const policy = JSON.parse(readFileSync(join(root, 'examples/demo/src-tauri/tauri.conf.json'), 'utf8')).app.security.csp;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
-const WIDTHS = [340, 500, 620, 860, 1000, 1440];
-const SHOTS = [340, 620, 860, 1440];
+const WIDTHS = [340, 390, 500, 620, 860, 1000, 1440];
+const SHOTS = [340, 390, 620, 860, 1440];
 const VIEWS = ['items', 'new', 'notices', 'failure', 'window'];
 
 const server = createServer((request, response) => {
@@ -76,8 +76,8 @@ const browser = await chromium.launch({ args: ['--disable-lcd-text'] });
 const failures = [];
 
 /** Opens the page in a context of its own, with `scheme` as the choice kept, and runs `look` on it; an error of the page fails it. */
-async function onPage(name, { width = 1440, scheme, system = 'light', own = false, kept, glass, refused, reduced = false, touch = false, expected } = {}, look) {
-  const context = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: system, reducedMotion: reduced ? 'reduce' : 'no-preference', hasTouch: touch });
+async function onPage(name, { width = 1440, scheme, system = 'light', own = false, kept, glass, refused, reduced = false, touch = false, mobile = false, expected } = {}, look) {
+  const context = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: system, reducedMotion: reduced ? 'reduce' : 'no-preference', hasTouch: touch, isMobile: mobile });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const problems = [];
@@ -194,6 +194,9 @@ async function everyView(page, name, width, own) {
       await page.getByRole('button', { name: /^Model cache/ }).click();
       await page.locator('[data-slot="inspector-body"]').waitFor();
     }
+    if (view === 'failure') {
+      await page.locator('[data-slot="app-shell-actions"]').getByRole('button', { name: 'Mend the screen' }).waitFor();
+    }
     if (photographed) await shot(page, `${name}-${view}`);
     assert.deepEqual(await overflow(page), [], `${view}: overflow`);
     assert.equal(await page.locator('[data-slot="toolbar-tabs"]').count(), 1, 'the views are drawn once');
@@ -222,7 +225,8 @@ try {
   for (const chosen of ['dark', 'light']) {
     for (const width of WIDTHS) {
       // The system says the other scheme: what is drawn is the choice.
-      await onPage(`${chosen} at ${width}`, { width, scheme: chosen, system: chosen === 'dark' ? 'light' : 'dark', expected: 'items.json' }, async (page) => {
+      const mobile = width === 390;
+      await onPage(`${chosen} at ${width}`, { width, scheme: chosen, system: chosen === 'dark' ? 'light' : 'dark', touch: mobile, mobile, expected: 'items.json' }, async (page) => {
         await everyView(page, `${chosen}-${width}`, width, false);
         assert.equal(await scheme(page), chosen);
       });
@@ -530,7 +534,7 @@ try {
     await page.getByText('The notice was pressed.').waitFor();
   });
 
-  await onPage('a screen that two views share stays as it is when the view changes, and one that is not shared goes', {}, async (page) => {
+  await onPage('shared screens keep their fields and new item drafts survive view changes and reloads', {}, async (page) => {
     const words = page.getByRole('textbox', { name: 'Words' });
     const name = page.getByRole('textbox', { name: 'Name' });
     await open(page, 'notices');
@@ -543,10 +547,63 @@ try {
     }
     await open(page, 'new');
     await name.fill('An item');
+    const about = page.getByRole('textbox', { name: 'What it is' });
+    const daily = page.getByRole('switch', { name: 'Check it every day' });
+    await about.fill('A description');
+    await daily.press('Space');
     assert.equal(await field.evaluate((element) => element.isConnected), false);
     await open(page, 'window');
+    await name.waitFor({ state: 'hidden' });
     await open(page, 'new');
-    assert.equal(await name.inputValue(), '');
+    assert.deepEqual([await name.inputValue(), await about.inputValue(), await daily.isChecked()], ['An item', 'A description', false]);
+    await page.reload();
+    await open(page, 'new');
+    assert.deepEqual([await name.inputValue(), await about.inputValue(), await daily.isChecked()], ['An item', 'A description', false]);
+  });
+
+  await onPage('adding items offers Z undo and reopening runs only the saved daily checks', { width: 390, mobile: true, touch: true }, async (page) => {
+    const name = page.getByRole('textbox', { name: 'Name' });
+    const add = page.getByRole('button', { name: 'Add the item' });
+    const row = (title) => page.getByRole('button', { name: new RegExp('^' + title) });
+    const events = () => page.evaluate(() => (window.__sigridInteractions?.events() ?? [])
+      .filter(({ commandId }) => commandId === 'demo.add')
+      .map(({ kind, source }) => kind + ':' + source));
+
+    await open(page, 'new');
+    await add.click();
+    await page.getByText('Write a name.').waitFor();
+    assert.ok(!(await events()).some((event) => event.startsWith('commit:')));
+
+    for (const [title, daily] of [['Daily item', true], ['On demand item', false], ['Undo target', true]]) {
+      await open(page, 'new');
+      assert.equal(await name.inputValue(), '', 'saving clears the draft');
+      const choice = page.getByRole('switch', { name: 'Check it every day' });
+      assert.equal(await choice.isChecked(), true);
+      if (!daily) await choice.press('Space');
+      await name.fill(title);
+      await add.click();
+      await row(title).waitFor();
+    }
+    await page.locator('[data-slot="app-shell-content"]').focus();
+    await page.keyboard.press('z');
+    await row('Undo target').waitFor({ state: 'hidden' });
+    await row('On demand item').waitFor();
+    assert.ok((await events()).includes('undo:keyboard'));
+
+    await page.addInitScript(() => {
+      const now = Date.now.bind(Date);
+      Date.now = () => now() + 24 * 60 * 60 * 1000;
+    });
+    await page.reload();
+    await row('Daily item').waitFor();
+    await row('On demand item').waitFor();
+    assert.equal(await row('Undo target').count(), 0);
+    await page.getByText('Daily check complete for 1 item.').waitFor();
+    await row('Daily item').click();
+    await page.getByText('Every day', { exact: true }).waitFor();
+    await page.locator('[data-slot="inspector-footer"]').getByRole('button', { name: 'Close', exact: true }).click();
+    await row('On demand item').click();
+    await page.getByText('On demand', { exact: true }).waitFor();
   });
 
   await onPage('a view opened after a screen that failed is drawn, and the failed one fails again', { expected: 'items.json' }, async (page) => {

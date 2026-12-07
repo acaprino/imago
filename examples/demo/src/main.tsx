@@ -7,7 +7,7 @@ import { NavItem, Sidebar, SidebarGroup, SidebarRow, ToolbarButton } from '@acap
 import { formatKeys, useCommand } from '@acaprino/sigrid/assemblies';
 import { AppWindow, defineApp, startApp, useNotify, useWindow, type AppView } from '@acaprino/imago';
 import '@acaprino/sigrid/styles.css';
-import { ITEMS, KINDS, STATES, type Item, type Kind, type State } from './items';
+import { DAILY_CHECK_INTERVAL, EMPTY_DRAFT, KINDS, STATES, keepDemoData, readDemoData, type Item, type Kind, type State } from './items';
 import { Broken, Form, ItemDetails, Items, mend, Words } from './screens';
 import { Studio } from './studio';
 
@@ -24,6 +24,7 @@ const DEMO = defineApp({
 });
 
 type View = 'items' | 'new' | 'notices' | 'broken' | 'window' | 'studio';
+type CheckJob = { ids: ReadonlySet<string>; daily: boolean; progress: number };
 
 function Demo() {
   const notify = useNotify();
@@ -31,43 +32,110 @@ function Demo() {
   const [view, setView] = useState<View>('items');
   const [sound, setSound] = useState(false);
   const [state, setState] = useState<State | null>(null);
-  const [items, setItems] = useState<readonly Item[]>(ITEMS);
-  const [chosen, setChosen] = useState<Item | null>(null);
+  const [data, setData] = useState(readDemoData);
+  const { items, draft, nextId } = data;
+  const [tried, setTried] = useState(false);
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const chosen = items.find(({ id }) => id === chosenId) ?? null;
   const [asked, setAsked] = useState('');
   const [kind, setKind] = useState<Kind>('all');
+  const submitted = useRef<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
 
+  useEffect(() => keepDemoData(data), [data]);
   useEffect(() => window_.onShown(() => notify('The window is back.')), [notify, window_]);
   // The job of the app: how far it is, in percent, while it runs.
-  const [job, setJob] = useState<number | null>(null);
+  const [job, setJob] = useState<CheckJob | null>(null);
   useEffect(() => {
-    window_.setProgress(job);
+    window_.setProgress(job?.progress ?? null);
     if (job === null) return;
     const timer = setTimeout(() => {
-      setJob(job >= 100 ? null : job + 10);
-      if (job >= 100) notify('All items are checked.');
+      if (job.progress < 100) {
+        setJob({ ...job, progress: job.progress + 10 });
+        return;
+      }
+      const nextDailyCheck = Date.now() + DAILY_CHECK_INTERVAL;
+      setData((now) => ({
+        ...now,
+        items: now.items.map((item) => job.ids.has(item.id) && item.nextDailyCheck !== undefined ? { ...item, nextDailyCheck } : item),
+      }));
+      setJob(null);
+      if (job.daily) {
+        const checked = items.filter(({ id }) => job.ids.has(id)).length;
+        if (checked > 0) notify(`Daily check complete for ${checked} ${checked === 1 ? 'item' : 'items'}.`);
+      } else {
+        notify('All items are checked.');
+      }
     }, 300);
     return () => clearTimeout(timer);
-  }, [job, notify, window_]);
+  }, [items, job, notify, window_]);
+
+  useEffect(() => {
+    if (job !== null) return;
+    const next = items.reduce((soonest, item) => Math.min(soonest, item.nextDailyCheck ?? Infinity), Infinity);
+    if (!Number.isFinite(next)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const checkWhenDue = () => {
+      const now = Date.now();
+      if (next > now) {
+        timer = setTimeout(checkWhenDue, Math.min(next - now, DAILY_CHECK_INTERVAL));
+        return;
+      }
+      const ids = new Set(items.filter((item) => (item.nextDailyCheck ?? Infinity) <= now).map(({ id }) => id));
+      setJob((running) => running ?? { ids, daily: true, progress: 0 });
+    };
+    timer = setTimeout(checkWhenDue, Math.min(Math.max(0, next - Date.now()), DAILY_CHECK_INTERVAL));
+    return () => clearTimeout(timer);
+  }, [items, job]);
 
   const { holds } = KINDS.find(({ id }) => id === kind)!;
   const shown = items.filter((item) => (state === null || item.state === state) && holds(item) && item.title.toLowerCase().includes(asked.toLowerCase()));
   const go = (next: View) => {
-    setChosen(null);
+    setChosenId(null);
     setView(next);
   };
   const filter = (next: State | null) => {
     setState(next);
     go('items');
   };
-  const add = (item: Item) => {
-    setItems((now) => [item, ...now]);
-    filter(null);
-    notify(`«${item.title}» is in the list.`, { undo: { onClick: () => setItems((now) => now.filter((other) => other !== item)) } });
-  };
-  useCommand({ id: 'demo.check', label: 'Check all items', group: 'Items', keys: 'Ctrl+Enter', icon: <Icon name="refresh" />, when: job === null, run: () => setJob(0) });
-  useCommand({ id: 'demo.close', label: 'Close the details', group: 'Items', keys: 'Escape', icon: <Icon name="close" />, when: chosen !== null, run: () => setChosen(null) });
+  const itemId = `new-${nextId}`;
+  const title = draft.title.trim();
+  useCommand({
+    id: 'demo.add', label: 'Add the item', group: 'Items', when: view === 'new',
+    run: () => {
+      if (!title) {
+        setTried(true);
+        return false;
+      }
+      if (submitted.current === itemId) return false;
+      submitted.current = itemId;
+      const item: Item = {
+        id: itemId,
+        title,
+        about: draft.about,
+        state: draft.state,
+        size: '0 MB',
+        nextDailyCheck: draft.daily ? Date.now() + DAILY_CHECK_INTERVAL : undefined,
+      };
+      setData((now) => ({ items: [item, ...now.items], draft: EMPTY_DRAFT, nextId: now.nextId + 1 }));
+      setTried(false);
+      filter(null);
+    },
+    undo: {
+      label: `«${title}» is in the list.`,
+      run: () => setData((now) => ({ ...now, items: now.items.filter(({ id }) => id !== itemId) })),
+    },
+  });
+  useCommand({
+    id: 'demo.check', label: 'Check all items', group: 'Items', keys: 'Ctrl+Enter', icon: <Icon name="refresh" />, when: job === null,
+    run: () => setJob((running) => running ?? { ids: new Set(items.map(({ id }) => id)), daily: false, progress: 0 }),
+  });
+  useCommand({ id: 'demo.close', label: 'Close the details', group: 'Items', keys: 'Escape', icon: <Icon name="close" />, when: chosen !== null, run: () => setChosenId(null) });
   useCommand({ id: 'demo.studio', label: 'Open UI Studio', group: 'Views', keys: 'Ctrl+Shift+U', icon: <Icon name="colors" />, checked: view === 'studio', run: () => go('studio') });
+  useCommand({
+    id: 'demo.mend', label: 'Mend the screen', group: 'Views', when: view === 'broken',
+    run: () => { mend(); notify('The screen is mended. Try it again.'); },
+  });
 
   const views: AppView<View>[] = [
     { id: 'items', label: 'Items', command: 'Go to Items', icon: 'layers', count: items.length },
@@ -83,16 +151,13 @@ function Demo() {
       onView={go}
       contentLabel={view === 'studio' ? 'UI Studio' : undefined}
       tools={
-        <>
-          {view === 'broken' && <ToolbarButton label="Mend the screen" icon={<Icon name="check" />} onClick={() => { mend(); notify('The screen is mended. Try it again.'); }} />}
-          <ToolbarButton label="UI Studio" icon={<Icon name="colors" />} shortcut={formatKeys('Ctrl+Shift+U')} pressed={view === 'studio'} onClick={() => go(view === 'studio' ? 'items' : 'studio')} />
-        </>
+        <ToolbarButton label="UI Studio" icon={<Icon name="colors" />} shortcut={formatKeys('Ctrl+Shift+U')} pressed={view === 'studio'} onClick={() => go(view === 'studio' ? 'items' : 'studio')} />
       }
       search={view === 'items' ? () => field.current?.focus() : null}
       status={
         <>
           {job === null ? <Badge tone="success">Ready</Badge> : <Badge tone="info">Checking</Badge>}
-          {job === null ? <Text variant="soft">{items.length} items</Text> : <Progress aria-label="Items checked" value={job} size="sm" inline />}
+          {job === null ? <Text variant="soft">{items.length} items</Text> : <Progress aria-label="Items checked" value={job.progress} size="sm" inline />}
           <Spacer />
           <Text>{window_.own ? 'Window' : 'Browser'}</Text>
         </>
@@ -111,19 +176,26 @@ function Demo() {
           </SidebarGroup>
         </Sidebar>
       )}
-      inspector={view === 'items' && <ItemDetails item={chosen} close={() => setChosen(null)} />}
-      actions={view === 'items' && (
+      inspector={view === 'items' && <ItemDetails item={chosen} close={() => setChosenId(null)} />}
+      actions={view === 'items' ? (
         <>
           <Button variant="outline" command="demo.check"><Icon name="refresh" />Check all</Button>
           <Button onClick={() => go('new')}><Icon name="plus" />New item</Button>
         </>
-      )}
+      ) : view === 'broken' ? <Button variant="outline" command="demo.mend"><Icon name="check" />Mend the screen</Button> : undefined}
       footer={<Text>{shown.length} of {items.length} shown</Text>}
       hints={['demo.check']}
     >
       <InteractionSound enabled={sound} />
-      {view === 'items' && <Items items={shown} chosen={chosen} choose={setChosen} asked={asked} ask={setAsked} field={field} kind={kind} filter={setKind} />}
-      {view === 'new' && <Form add={add} cancel={() => go('items')} />}
+      {view === 'items' && <Items items={shown} chosen={chosen} choose={({ id }) => setChosenId(id)} asked={asked} ask={setAsked} field={field} kind={kind} filter={setKind} />}
+      {view === 'new' && (
+        <Form
+          draft={draft}
+          change={(patch) => setData((now) => ({ ...now, draft: { ...now.draft, ...patch } }))}
+          invalid={tried && !title}
+          cancel={() => go('items')}
+        />
+      )}
       {/* One screen of two views: it is kept between them, with what was typed in it. */}
       {(view === 'notices' || view === 'window') && <Words view={view} />}
       {view === 'broken' && <Broken />}

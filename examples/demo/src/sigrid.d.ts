@@ -3,8 +3,10 @@
 // `<AppWindow hints />`, `useInteractionCue` and `useInteraction().cue`.
 declare module '@acaprino/sigrid' {
   interface SigridCommands {
+    'demo.add': true;
     'demo.check': true;
     'demo.close': true;
+    'demo.mend': true;
     'demo.studio': true;
     'studio.archive': true;
     'studio.sync': true;
