@@ -15,8 +15,8 @@ export interface AppDefinition {
   /**
    * Its colour of attention: the second colour, for what asks for attention now and is neither the action nor a status
    * (what is not read yet, what is due today). Sigrid's engine works it out from the accent by its place on the colour
-   * wheel and holds its contrast: `quiet` (a neighbour), `balanced` (the split complement), `loud` (the complement), a
-   * colour of the app's own as `#rrggbb`, or `none` for an app of one colour. Absent: `balanced`.
+   * wheel and holds its contrast. The spot is complementary by default. `quiet` uses the analogous spot. `balanced` and
+   * `loud` use the complementary spot. Pass `#rrggbb` to choose a colour, or `none` to use one colour.
    */
   spot?: 'quiet' | 'balanced' | 'loud' | 'none' | (string & {});
   /** The words in its language: Sigrid's, and the shell's. Absent: English. */

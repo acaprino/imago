@@ -999,11 +999,22 @@ try {
     await page.locator('label', { has: page.getByRole('radio', { name: 'Xiox' }) }).click();
     await page.waitForFunction((prev) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() !== prev, before);
     const xiox = await primary();
-    const picker = page.getByLabel('Theme color: Pick any color');
-    await picker.fill('#2e8b57');
-    await picker.dispatchEvent('input');
-    await picker.dispatchEvent('change');
+    await page.getByRole('button', { name: 'Theme color: Pick any color' }).click();
+    const hex = page.locator('[data-slot="color-picker-hex"]');
+    await hex.fill('#2e8b57');
+    await hex.press('Tab');
     await page.waitForFunction((prev) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() !== prev, xiox);
+    await page.keyboard.press('Escape');
+    await hex.waitFor({ state: 'hidden' });
+
+    const spot = page.getByRole('radiogroup', { name: 'Spot color' });
+    const automatic = spot.getByRole('radio', { name: 'Automatic' });
+    const none = spot.getByRole('radio', { name: 'None' });
+    assert.equal(await automatic.getAttribute('aria-checked'), 'true');
+    await none.click();
+    assert.equal(await none.getAttribute('aria-checked'), 'true');
+    await automatic.click();
+    assert.equal(await automatic.getAttribute('aria-checked'), 'true');
 
     // Opt-in procedural interaction sounds (`SoundChoice` + `InteractionSound`): toggles cleanly with keyboard Space and survives visual look reset.
     const soundSwitch = page.getByRole('switch', { name: 'Interaction sounds' });

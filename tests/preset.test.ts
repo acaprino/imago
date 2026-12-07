@@ -3,7 +3,7 @@
 // Sigrid's to prove.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { colorTheme } from '@acaprino/sigrid';
+import { colorTheme, spotOf } from '@acaprino/sigrid';
 import { defineApp } from '../lib/app.js';
 import { accentsOf, SHELL_TONE, shellTheme } from '../lib/preset.js';
 
@@ -37,11 +37,21 @@ describe('what the preset states', () => {
 });
 
 describe('the spot', () => {
-  test('an app that names none leaves it to the engine, and one that names it gets that one', () => {
-    assert.equal('spot' in shellTheme({ id: 'muro', name: 'Muro', accent: '#00714f' }), false);
-    const loud = colorTheme({ id: 'muro', label: 'Muro', color: '#00714f', spot: 'loud' }).spot;
-    assert.equal(shellTheme({ id: 'muro', name: 'Muro', accent: '#00714f', spot: 'loud' }).spot, loud);
-    assert.equal(shellTheme({ id: 'muro', name: 'Muro', accent: '#00714f', spot: '#FF8A00' }).spot, '#ff8a00');
+  test('the automatic spot is complementary and a custom colour overrides it', () => {
+    const app = { id: 'muro', name: 'Muro', accent: '#00714f' };
+    const automatic = shellTheme(app);
+    assert.equal(automatic.harmony, 'complementary');
+    assert.equal(automatic.spot, undefined);
+    assert.equal(shellTheme({ ...app, spot: '#FF8A00' }).spot, '#ff8a00');
+  });
+
+  test('the named spots follow Sigrid\'s analogous and complementary harmonies', () => {
+    const color = '#00714f';
+    const app = { id: 'muro', name: 'Muro', accent: color };
+    const complementary = spotOf({ color, harmony: 'complementary' });
+    assert.equal(shellTheme({ ...app, spot: 'quiet' }).spot, spotOf({ color, harmony: 'analogous' }));
+    assert.equal(shellTheme({ ...app, spot: 'balanced' }).spot, complementary);
+    assert.equal(shellTheme({ ...app, spot: 'loud' }).spot, complementary);
   });
 
   test('defineApp refuses a spot that is neither a kind nor a colour', () => {

@@ -94,10 +94,10 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
   the accent is that hue where each scheme reads it best, one for dark and one for light, the grays take the hue of the suite's
   slate ground, and every contrast is held. Imago computes no colour of its own. An app writes no other colour, size, radius or
   space. While the app runs `useLook` changes the colour and the whole window follows (a preview, a page of the look, the demo).
-- A second colour, the spot, marks what asks for attention now and is neither the action nor a status (what is not read yet,
-  what is due today). No app computes it: Sigrid's engine works it out from the accent by its place on the colour wheel, the
-  split complement, and holds its contrast in both schemes. An app may name another with `spot` (`quiet`, `loud`, a colour
-  of its own as `#rrggbb`), or `none` to stay with one colour.
+- A second colour, the spot, marks what asks for attention now, such as unread items or a due date. Sigrid derives it from
+  the accent using complementary harmony and holds its contrast in both schemes. An app can choose `quiet` for an
+  analogous spot. `balanced` and `loud` use a complementary spot. Set `spot` to `#rrggbb` for a custom colour or to `none`
+  for one colour.
 - Two planes: the ground, which carries the title bar and the sidebar, and one sheet laid on it.
 
 | | Dark | Light |
