@@ -5,7 +5,7 @@ import { Badge, Button, Cluster, Column, Icon, Input, Select, Switch, Text, Text
 import { DescriptionList, Empty, FormField, ItemList, ItemRow, SearchField, SettingRow } from '@acaprino/sigrid/components';
 import { Inspector, Panel } from '@acaprino/sigrid/layout';
 import { useGlass, useNotices, useNotify, useWindow } from '@acaprino/imago';
-import { KINDS, STATES, type Item, type Kind, type State } from './items';
+import { KINDS, STATES, type Draft, type Item, type Kind, type State } from './items';
 
 function StateBadge({ state }: { state: State }) {
   const { tone, label } = STATES.find(({ id }) => id === state)!;
@@ -57,32 +57,31 @@ export function ItemDetails({ item, close }: { item: Item | null; close: () => v
         <Column gap="lg">
           <Cluster><Text variant="strong">{item.title}</Text><StateBadge state={item.state} /></Cluster>
           <Text as="p">{item.about}</Text>
-          <DescriptionList items={[{ name: 'Size', value: item.size }, { name: 'Id', value: item.id, code: true }]} />
+          <DescriptionList items={[
+            { name: 'Size', value: item.size },
+            { name: 'Id', value: item.id, code: true },
+            { name: 'Check schedule', value: item.nextDailyCheck === undefined ? 'On demand' : 'Every day' },
+          ]} />
         </Column>
       )}
     </Inspector>
   );
 }
 
-let made = 0;
-
-export function Form({ add, cancel }: { add: (item: Item) => void; cancel: () => void }) {
-  const [title, setTitle] = useState('');
-  const [about, setAbout] = useState('');
-  const [state, setState] = useState<State>('running');
-  const [tried, setTried] = useState(false);
-  const missing = title.trim() === '';
-  const save = () => {
-    setTried(true);
-    if (!missing) add({ id: `new-${++made}`, title: title.trim(), about, state, size: '0 MB' });
-  };
+export function Form({ draft, change, invalid, cancel }: {
+  draft: Draft; change: (patch: Partial<Draft>) => void; invalid: boolean; cancel: () => void;
+}) {
   return (
-    <Panel title="New item" footer={<><Button variant="outline" onClick={cancel}>Cancel</Button><Button onClick={save}>Add the item</Button></>}>
+    <Panel title="New item" footer={<><Button variant="outline" onClick={cancel}>Cancel</Button><Button command="demo.add">Add the item</Button></>}>
       <Column gap="lg" pad="lg" width="prose">
-        <FormField label="Name" required error={tried && missing ? 'Write a name.' : undefined}><Input value={title} onChange={(event) => setTitle(event.target.value)} /></FormField>
-        <FormField label="What it is" help="A sentence for the list."><Textarea value={about} onChange={(event) => setAbout(event.target.value)} /></FormField>
-        <FormField label="State"><Select value={state} onValueChange={(value) => setState(value as State)} options={STATES.map(({ id, label }) => ({ value: id, label }))} /></FormField>
-        <SettingRow label="Check it every day" description="Off: only when you ask" control={<Switch aria-label="Check it every day" defaultChecked />} />
+        <FormField label="Name" required error={invalid ? 'Write a name.' : undefined}><Input value={draft.title} onChange={(event) => change({ title: event.target.value })} /></FormField>
+        <FormField label="What it is" help="A sentence for the list."><Textarea value={draft.about} onChange={(event) => change({ about: event.target.value })} /></FormField>
+        <FormField label="State"><Select value={draft.state} onValueChange={(value) => change({ state: value as State })} options={STATES.map(({ id, label }) => ({ value: id, label }))} /></FormField>
+        <SettingRow
+          label="Check it every day"
+          description="Runs in the demo when it is open."
+          control={<Switch aria-label="Check it every day" checked={draft.daily} onCheckedChange={(daily) => change({ daily })} />}
+        />
       </Column>
     </Panel>
   );

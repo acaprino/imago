@@ -25,12 +25,12 @@ describe('the accent', () => {
 describe('what the preset states', () => {
   const theme = shellTheme({ id: 'daodan', name: 'Daodan', accent: '#6ed0ff' });
 
-  test('the colours are Sigrid\'s colour theme, from the app\'s colour and the suite\'s ground; the corners, keys, controls, tabs and tone are the suite\'s', () => {
+  test('the colours are Sigrid\'s colour theme, from the app\'s colour and the suite\'s ground; the corners, keys, tabs and tone are the suite\'s, and the borders of the controls are Sigrid\'s light ones', () => {
     const sigrid = colorTheme({ id: 'daodan', label: 'Daodan', color: '#6ed0ff', accentAt: 'scheme', ground: '#1a202c' });
     assert.deepEqual(theme.surfaces, sigrid.surfaces);
     assert.equal(theme.accent[1], sigrid.accent[1]);
     const { shape, radii, keys, controls, tabs, statusStrip } = theme;
-    assert.deepEqual({ shape, radii, keys, controls, tabs, statusStrip }, { shape: 'soft', radii: { sm: 4, md: 6, lg: 10, xl: 10, chip: 4 }, keys: 'boxed', controls: 'strong', tabs: 'bold', statusStrip: 'tall' });
+    assert.deepEqual({ shape, radii, keys, controls, tabs, statusStrip }, { shape: 'soft', radii: { sm: 4, md: 6, lg: 10, xl: 10, chip: 4 }, keys: 'boxed', controls: undefined, tabs: 'bold', statusStrip: 'tall' });
     assert.deepEqual(SHELL_TONE, { intensity: 'theme', light: 'theme' });
     assert.deepEqual(accentsOf('#6ed0ff'), { dark: theme.surfaces!.dark.accent, light: theme.surfaces!.light.accent });
   });

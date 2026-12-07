@@ -8,7 +8,6 @@ const HOOKS = {
   shape: 'soft',
   radii: { sm: 4, md: 6, lg: 10, xl: 10, chip: 4 },
   keys: 'boxed',
-  controls: 'strong',
   tabs: 'bold',
   statusStrip: 'tall',
   material: 'solid',

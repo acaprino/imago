@@ -116,7 +116,8 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
 | Mukade | `#D0B2FF` | `#674698` |
 
 - The corners are 4, 6 and 10; the density is compact (controls and rows of 32, 44 with a finger); keys are drawn as caps; fields
-  and outline buttons have the border of a control; the tone is Balanced, so the accents are the colours above.
+  and outline buttons keep Sigrid's light border, never the strong one (calm first: a border on every control competes with
+  the one thing to look at; the owner, 2026-12-07); the tone is Balanced, so the accents are the colours above.
 - The chosen view of the bar and the chosen item of a segment are marked by their weight, 700 beside 500, and by the accent: a line
   under the view, clear of the sheet, the fill and the border of the item. The status strip is 40 tall and
   its text is that of the body. Commands is quiet: a hairline and muted text.
