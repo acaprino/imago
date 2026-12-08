@@ -3,6 +3,10 @@
 One section per release, newest first: `## <version>` and what changed for whoever uses the app. The section of the
 version the files hold is the release's notes on GitHub; the pull request into main is refused without it.
 
+## 0.0.4
+
+- Require Sigrid 0.0.25 or later. This brings Sigrid's updated Dreamdiver icon set and 16 new semantic icons to suite apps.
+
 ## 0.0.3
 
 - The preset no longer asks Sigrid for strong control borders (`controls: 'strong'`): fields and outline buttons take
