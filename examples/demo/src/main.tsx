@@ -198,6 +198,11 @@ function Demo() {
           <Button variant="outline" command="demo.check"><Icon name="refresh" />Check all</Button>
           <Button command="demo.new"><Icon name="plus" />New item</Button>
         </>
+      ) : view === 'new' ? (
+        <>
+          <Button variant="outline" onAction={() => go('items')}>Cancel</Button>
+          <Button command="demo.add">Add the item</Button>
+        </>
       ) : view === 'broken' ? <Button variant="outline" command="demo.mend"><Icon name="check" />Mend the screen</Button> : undefined}
       hints={['demo.check']}
     >
@@ -214,7 +219,6 @@ function Demo() {
           draft={draft}
           change={(patch) => setData((now) => ({ ...now, draft: { ...now.draft, ...patch } }))}
           invalid={tried && !title}
-          cancel={() => go('items')}
         />
       )}
       {/* One screen of two views: it is kept between them, with what was typed in it. */}

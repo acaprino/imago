@@ -353,6 +353,8 @@ try {
     await search.fill('New');
     await page.getByText('1 result', { exact: true }).waitFor();
     await open(page, 'new');
+    await page.locator('[data-toasts]').getByText('«New cache» is in the list.', { exact: true }).waitFor();
+    await shot(page, 'mobile-new-item-with-undo');
     await page.getByRole('textbox', { name: 'Name' }).fill('New workspace');
     await page.getByRole('button', { name: 'Add the item' }).click();
     await page.getByRole('button', { name: /^New workspace/ }).waitFor();

@@ -75,11 +75,11 @@ export function ItemDetails({ item, close }: { item: Item | null; close: () => v
   );
 }
 
-export function Form({ draft, change, invalid, cancel }: {
-  draft: Draft; change: (patch: Partial<Draft>) => void; invalid: boolean; cancel: () => void;
+export function Form({ draft, change, invalid }: {
+  draft: Draft; change: (patch: Partial<Draft>) => void; invalid: boolean;
 }) {
   return (
-    <Panel title="New item" footer={<><Button variant="outline" onClick={cancel}>Cancel</Button><Button command="demo.add">Add the item</Button></>}>
+    <Panel title="New item">
       <Column gap="lg" pad="lg" width="prose">
         <FormField label="Name" required error={invalid ? 'Write a name.' : undefined}><Input value={draft.title} onChange={(event) => change({ title: event.target.value })} /></FormField>
         <FormField label="What it is" help="A sentence for the list."><Textarea value={draft.about} onChange={(event) => change({ about: event.target.value })} /></FormField>
