@@ -21,7 +21,9 @@ const policy = JSON.parse(readFileSync(join(root, 'examples/demo/src-tauri/tauri
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
 const WIDTHS = [340, 390, 500, 620, 860, 1000, 1440];
 const SHOTS = [340, 390, 620, 860, 1440];
-const VIEWS = ['items', 'new', 'notices', 'failure', 'window'];
+const VIEWS = { items: 'Items', new: 'New item', notices: 'Notices', failure: 'Failure', window: 'Window' };
+const TABS = ['items', 'notices'];
+const NAVIGATION = '[data-slot="toolbar-tabs"], [data-slot="bottom-tabs"]';
 
 const server = createServer((request, response) => {
   const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
@@ -142,11 +144,23 @@ const overflow = (page) => still(page).then(() => page.evaluate(() => {
 }));
 
 const scheme = (page) => page.evaluate(() => document.documentElement.dataset.scheme);
-const tab = (page, view) => page.locator('[data-slot="toolbar-tab"]').nth(VIEWS.indexOf(view));
+const tab = (page, view) => page.locator(NAVIGATION).getByRole('button', { name: VIEWS[view], exact: true });
 const open = async (page, view) => {
-  await tab(page, view).click();
-  await page.locator(`[data-slot="toolbar-tab"][aria-current="page"]`).waitFor();
-  assert.equal(await tab(page, view).getAttribute('aria-current'), 'page', view);
+  const content = page.getByRole('main', { name: VIEWS[view], exact: true });
+  if (TABS.includes(view)) {
+    await tab(page, view).click();
+    assert.equal(await tab(page, view).getAttribute('aria-current'), 'page', view);
+  } else if (!(await content.isVisible())) {
+    const create = page.getByRole('button', { name: VIEWS.new, exact: true });
+    if (view === 'new' && await create.isVisible()) {
+      await create.click();
+    } else {
+      const command = view === 'new' ? VIEWS.new : `Go to ${VIEWS[view]}`;
+      await palette(page, command);
+      await page.getByRole('option').filter({ hasText: command }).click();
+    }
+  }
+  await content.waitFor();
 };
 const shot = async (page, name) => { await still(page); await page.screenshot({ path: join(shots, `${name}.png`) }); };
 const palette = async (page, text) => {
@@ -177,7 +191,7 @@ const places = async (page) => {
   };
   return {
     brand: await box(page.locator('[data-slot="toolbar-brand"]')),
-    views: await box(page.locator('[data-slot="toolbar-tabs"]')),
+    views: await box(page.locator(NAVIGATION)),
     commands: await box(page.locator('[data-slot="title-bar"]').getByRole('button', { name: /^Commands/ })),
   };
 };
@@ -188,7 +202,7 @@ const FORM = (width, own) => (width >= 860 ? 'title-bar' : width < 620 && !own ?
 async function everyView(page, name, width, own) {
   const photographed = SHOTS.includes(width);
   const first = [];
-  for (const view of VIEWS) {
+  for (const view of Object.keys(VIEWS)) {
     await open(page, view);
     if (view === 'items' && width >= 1000) {
       await page.getByRole('button', { name: /^Model cache/ }).click();
@@ -199,8 +213,11 @@ async function everyView(page, name, width, own) {
     }
     if (photographed) await shot(page, `${name}-${view}`);
     assert.deepEqual(await overflow(page), [], `${view}: overflow`);
-    assert.equal(await page.locator('[data-slot="toolbar-tabs"]').count(), 1, 'the views are drawn once');
-    assert.equal(await page.locator(`[data-slot="${FORM(width, own)}"] [data-slot="toolbar-tabs"]`).count(), 1, `the views are in ${FORM(width, own)}`);
+    const form = FORM(width, own);
+    const navigation = page.locator(`[data-slot="${form}"]`).locator(NAVIGATION);
+    assert.equal(await page.locator(NAVIGATION).count(), 1, 'the views are drawn once');
+    assert.equal(await navigation.getAttribute('data-slot'), form === 'app-shell-bottom' ? 'bottom-tabs' : 'toolbar-tabs');
+    assert.deepEqual(await navigation.getByRole('button').allTextContents(), TABS.map((id) => VIEWS[id]));
     const now = await places(page);
     if (!first.length) {
       first.push(now);
@@ -239,7 +256,7 @@ try {
     }
   }
 
-  await onPage('the look: dark until the person chooses, boxed keys, strong borders, bold tabs, a tall strip, the font of the system, compact', { system: 'light' }, async (page) => {
+  await onPage('the look: dark until the person chooses, boxed keys, bold tabs, a tall strip, the font of the system, compact', { system: 'light' }, async (page) => {
     assert.equal(await scheme(page), 'dark');
     const look = await page.evaluate(() => {
       const root_ = document.documentElement;
@@ -257,16 +274,16 @@ try {
         control: style.getPropertyValue('--density-control-md'), radius: [style.getPropertyValue('--radius-md'), style.getPropertyValue('--radius-lg')],
       };
     });
-    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: undefined, density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], control: '32px', radius: ['6px', '10px'] });
+    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: undefined, density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], control: '32px', radius: ['6px', '10px'] });
   });
 
   await onPage('the palette: the views and the look, and the choice is kept', { system: 'dark' }, async (page) => {
     await palette(page, '');
     const options = await page.getByRole('option').allTextContents();
     const at = (word) => options.findIndex((option) => option.includes(word));
-    for (const word of ['Check all items', 'Search in this view', 'Go to Items', 'Go to Failure', 'Light theme', 'System theme']) assert.notEqual(at(word), -1, `${word} is not in ${options.join(' | ')}`);
+    for (const word of ['Check all items', 'Search in this view', 'Go to Items', 'Go to Notices', 'New item', 'Go to Failure', 'Go to Window', 'Light theme', 'System theme']) assert.notEqual(at(word), -1, `${word} is not in ${options.join(' | ')}`);
     assert.equal(at('Glass'), -1, 'a browser has no glass');
-    assert.ok(at('Go to Items') < at('Go to New item') && at('Go to Failure') < at('Light theme'), options.join(' | '));
+    assert.ok(at('Go to Items') < at('Go to Notices'), options.join(' | '));
     await shot(page, 'palette');
     await page.keyboard.type('light theme');
     await page.keyboard.press('Enter');
@@ -309,6 +326,39 @@ try {
     await page.locator('[data-slot="app-shell-bottom"]').waitFor();
     const [under, over] = [await box(filter), await box(page.getByRole('searchbox'))];
     assert.ok(under.y >= over.y + over.height && over.width > 250, 'the filter is not under the search');
+  });
+
+  await onPage('filters can be cleared from empty results, and a new item is visible after saving', { width: 390, mobile: true, touch: true }, async (page) => {
+    const search = page.getByRole('searchbox');
+    const filter = page.getByRole('group', { name: 'Which items' });
+    await filter.getByRole('button', { name: 'Caution' }).click();
+    await search.fill('no matching cache');
+    await page.getByText('No matching items', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await page.getByText('6 results', { exact: true }).waitFor();
+    assert.equal(await search.inputValue(), '');
+    assert.ok(await search.evaluate((input) => input === document.activeElement));
+
+    await filter.getByRole('button', { name: 'Caution' }).click();
+    await search.fill('Package');
+    await page.getByText('1 result', { exact: true }).waitFor();
+    await open(page, 'new');
+    await page.getByRole('textbox', { name: 'Name' }).fill('New cache');
+    await page.getByRole('button', { name: 'Add the item' }).click();
+    await page.getByRole('button', { name: /^New cache/ }).waitFor();
+    await page.getByText('7 results', { exact: true }).waitFor();
+    assert.equal(await search.inputValue(), '');
+
+    await filter.getByRole('button', { name: 'Open' }).click();
+    await search.fill('New');
+    await page.getByText('1 result', { exact: true }).waitFor();
+    await open(page, 'new');
+    await page.getByRole('textbox', { name: 'Name' }).fill('New workspace');
+    await page.getByRole('button', { name: 'Add the item' }).click();
+    await page.getByRole('button', { name: /^New workspace/ }).waitFor();
+    await page.getByText('2 results', { exact: true }).waitFor();
+    assert.equal(await search.inputValue(), 'New');
+    assert.equal(await filter.getByRole('button', { name: 'Open' }).getAttribute('aria-pressed'), 'true');
   });
 
   await onPage('F6 goes round the regions, and Tab goes through them in the order they are read', {}, async (page) => {
@@ -601,14 +651,17 @@ try {
     await page.getByText('Daily check complete for 1 item.').waitFor();
     await row('Daily item').click();
     await page.getByText('Every day', { exact: true }).waitFor();
-    await page.locator('[data-slot="inspector-footer"]').getByRole('button', { name: 'Close', exact: true }).click();
+    const inspector = page.locator('[data-inspector-form="drawer"]');
+    await inspector.locator('[data-slot="inspector-header"]').getByRole('heading', { name: 'Daily item', exact: true }).waitFor();
+    assert.deepEqual(await inspector.locator('[data-slot="inspector-footer"]').getByRole('button').allTextContents(), ['Check']);
+    await inspector.getByRole('button', { name: 'Close', exact: true }).click();
     await row('On demand item').click();
     await page.getByText('On demand', { exact: true }).waitFor();
   });
 
   await onPage('a view opened after a screen that failed is drawn, and the failed one fails again', { expected: 'items.json' }, async (page) => {
     const failed = page.getByText('This screen could not be shown');
-    for (const [view, part] of [['window', page.getByRole('textbox', { name: 'Words' })], ['items', page.getByRole('list', { name: 'Items' })]]) {
+    for (const [view, part] of [['notices', page.getByRole('textbox', { name: 'Words' })], ['items', page.getByRole('list', { name: 'Items' })]]) {
       await open(page, 'failure');
       await failed.waitFor();
       await page.getByRole('button', { name: 'Try again' }).focus();
@@ -665,7 +718,7 @@ try {
   for (const chosen of ['dark', 'light']) {
     for (const width of [1440, 860, 700]) {
       await onPage(`the line of the chosen view is clear of the sheet, ${chosen} at ${width}`, { width, scheme: chosen }, async (page) => {
-        for (const view of VIEWS.slice(0, 3)) {
+        for (const view of TABS) {
           await open(page, view);
           await still(page);
           const clear = await page.evaluate(() => {
@@ -711,7 +764,7 @@ try {
   await onPage('a person who asked for less motion sees none', { reduced: true }, async (page, scripts) => {
     const moving = [];
     const look = async (what) => { if (await movements(page)) moving.push(what); };
-    for (const view of VIEWS.slice(0, 3)) {
+    for (const view of TABS) {
       await open(page, view);
       await look(view);
     }
@@ -739,8 +792,8 @@ try {
     await engine.send('Animation.enable');
     await engine.send('Animation.setPlaybackRate', { playbackRate: 0.001 });
     page.setDefaultTimeout(1500);
-    await open(page, 'new');
-    await page.getByRole('textbox', { name: 'Name' }).waitFor();
+    await open(page, 'notices');
+    await page.getByRole('textbox', { name: 'Words' }).waitFor();
     assert.ok(await movements(page) > 0, 'nothing moves: the test shows nothing');
     await palette(page, 'go to items');
     await page.keyboard.press('Enter');
@@ -756,7 +809,7 @@ try {
 
   const TAURI = /\/(?:core|event|window|webview)-[\w-]+\.js$/;
   await onPage('in a browser there are no window buttons, and nothing of Tauri is loaded', {}, async (page, scripts) => {
-    for (const view of VIEWS.slice(0, 3)) await open(page, view);
+    for (const view of TABS) await open(page, view);
     assert.equal(await page.locator('[data-slot="window-controls"]').count(), 0);
     await open(page, 'window');
     assert.equal(await page.getByRole('switch', { name: 'Glass' }).count(), 0, 'a browser has no glass to set');

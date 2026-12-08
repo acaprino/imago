@@ -6,8 +6,11 @@ declare module '@acaprino/sigrid' {
     'demo.add': true;
     'demo.check': true;
     'demo.close': true;
+    'demo.failure': true;
     'demo.mend': true;
+    'demo.new': true;
     'demo.studio': true;
+    'demo.window': true;
     'studio.archive': true;
     'studio.sync': true;
     'studio.fail': true;

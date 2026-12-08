@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMedia, useWords, type SigridCommandId } from '@acaprino/sigrid';
 import { Icon, Spacer, type IconName } from '@acaprino/sigrid/primitives';
-import { APP_SHELL_STEPS, AppShell, DrawerButton, TitleBar, Toolbar, ToolbarBrand, ToolbarButton, ToolbarSpacer, ToolbarTab, ToolbarTabs, WindowControls } from '@acaprino/sigrid/layout';
+import { APP_SHELL_STEPS, AppShell, BottomTab, BottomTabs, DrawerButton, TitleBar, Toolbar, ToolbarBrand, ToolbarButton, ToolbarSpacer, ToolbarTab, ToolbarTabs, WindowControls } from '@acaprino/sigrid/layout';
 import { CommandPalette, formatKeys, KeyHints, useCommand, useCommandPalette, useCommands, type KeyHint } from '@acaprino/sigrid/assemblies';
 import { DRAG_REGION, useSnapLayouts, useWindowControls } from '@acaprino/sigrid/tauri';
 import { focusContent, useFocusKept } from './focus.js';
@@ -139,14 +139,15 @@ export function AppWindow<Id extends string>({ views, view, onView, tools, statu
     setOpen(false);
     onView(next as Id);
   };
-  // In a row too narrow for the words side by side the icon goes over the word.
-  const tabs = (
-    <ToolbarTabs aria-label={words.views} value={view} onValueChange={go} edge={phone ? 'top' : 'bottom'} layout={narrow ? 'stacked' : 'inline'}>
-      {/* One text: only a text keeps its width when its view is the current one, and the bar must not move. */}
-      {views.map(({ id, label, icon, count }) => <ToolbarTab key={id} value={id} icon={narrow ? <Icon name={icon} /> : undefined}>{count ? `${label} ${count}` : label}</ToolbarTab>)}
-    </ToolbarTabs>
+  const ViewTab = phone ? BottomTab : ToolbarTab;
+  const places = views.map(({ id, label, icon, count }) => (
+    <ViewTab key={id} value={id} icon={narrow ? <Icon name={icon} /> : undefined}>{count ? `${label} ${count}` : label}</ViewTab>
+  ));
+  const tabs = phone ? (
+    <BottomTabs aria-label={words.views} value={view} onValueChange={go}>{places}</BottomTabs>
+  ) : (
+    <ToolbarTabs aria-label={words.views} value={view} onValueChange={go} layout={narrow ? 'stacked' : 'inline'}>{places}</ToolbarTabs>
   );
-  const row = <Toolbar aria-label={words.views}>{tabs}</Toolbar>;
   const navigation = sidebar?.({ toggle: 'head', open, onOpenChange: setOpen, collapsed, onCollapsedChange: setCollapsed });
 
   return (
@@ -170,8 +171,8 @@ export function AppWindow<Id extends string>({ views, view, onView, tools, statu
             </Toolbar>
           </TitleBar>
         }
-        tabs={wide || phone ? undefined : row}
-        bottomBar={phone ? row : undefined}
+        tabs={wide || phone ? undefined : <Toolbar aria-label={words.views}>{tabs}</Toolbar>}
+        bottomBar={phone ? tabs : undefined}
         status={status}
         sidebar={navigation}
         inspector={inspector}

@@ -151,8 +151,8 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
   (`inspectorAt="sidebar"`: details chosen in the sidebar open next to it); as a panel under 1000px it covers the end.
 - The title bar holds, in this order: the brand, the views, the room that moves the window, the view's tools, the switch of
   light and dark, "Commands" with its key, and in a window the three buttons. The switch stays at every width, an icon alone. The shared controls keep their places from one view to the next.
-- The views are in the title bar from 860px, in a row under it from 620px to 860px and in any narrower window, and at the
-  foot only under 620px in a browser.
+- The views use `ToolbarTabs` in the title bar from 860px and in a row under it from 620px to 860px and in any narrower window.
+  Under 620px in a browser, they use `BottomTabs` at the foot.
 - Every view is also a command, the one in use checked. `Ctrl+K` opens the palette; `Ctrl+F` is the search of the view, and where
   there is none the shell says so; `F6` goes to the next region.
 - A phone (under 620px in a browser) has no foot; from 1000px the foot also names the keys that work now (`KeyHints`).

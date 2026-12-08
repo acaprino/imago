@@ -16,9 +16,10 @@ type ItemsProps = {
   items: readonly Item[]; chosen: Item | null; choose: (item: Item) => void;
   asked: string; ask: (text: string) => void; field: RefObject<HTMLInputElement | null>;
   kind: Kind; filter: (kind: Kind) => void;
+  clearFilters: (() => void) | undefined;
 };
 
-export function Items({ items, chosen, choose, asked, ask, field, kind, filter }: ItemsProps) {
+export function Items({ items, chosen, choose, asked, ask, field, kind, filter, clearFilters }: ItemsProps) {
   // The filter is beside the search where both fit, and under it elsewhere.
   const beside = useMedia('(width >= 620px)');
   const tools = (
@@ -32,8 +33,14 @@ export function Items({ items, chosen, choose, asked, ask, field, kind, filter }
     </>
   );
   return (
-    <Panel title="Items" subtitle={`${items.length} shown`} tools={tools}>
-      {items.length === 0 ? <Empty fill title="No items" description="No item is in this state and has these words." /> : (
+    <Panel title="Items" subtitle={items.length === 1 ? '1 result' : `${items.length} results`} tools={tools}>
+      {items.length === 0 ? (
+        <Empty
+          fill
+          title={clearFilters ? 'No matching items' : 'No items yet'}
+          action={clearFilters && <Button variant="outline" onAction={() => { clearFilters(); field.current?.focus(); }}>Clear filters</Button>}
+        />
+      ) : (
         <Column pad="md">
           <ItemList aria-label="Items">
             {items.map((item) => <ItemRow key={item.id} title={item.title} description={item.about} meta={item.size} end={<StateBadge state={item.state} />} current={item === chosen} onClick={() => choose(item)} />)}
@@ -48,14 +55,14 @@ export function ItemDetails({ item, close }: { item: Item | null; close: () => v
   const notify = useNotify();
   return (
     <Inspector
-      title="Item"
+      title={item?.title ?? 'Item'}
       open={item !== null}
       onOpenChange={(open) => { if (!open) close(); }}
-      footer={<><Button variant="outline" onClick={close}>Close</Button><Button variant="outline" onClick={() => notify(`«${item?.title}» is being checked.`)}><Icon name="refresh" />Check</Button></>}
+      footer={item && <Button variant="outline" onAction={() => notify(`«${item.title}» is being checked.`)}><Icon name="refresh" />Check</Button>}
     >
       {item && (
         <Column gap="lg">
-          <Cluster><Text variant="strong">{item.title}</Text><StateBadge state={item.state} /></Cluster>
+          <Cluster><StateBadge state={item.state} /></Cluster>
           <Text as="p">{item.about}</Text>
           <DescriptionList items={[
             { name: 'Size', value: item.size },

@@ -5,7 +5,7 @@ import { InteractionSound } from '@acaprino/sigrid';
 import { Badge, Button, Count, Icon, Progress, Separator, Spacer, Text } from '@acaprino/sigrid/primitives';
 import { NavItem, Sidebar, SidebarGroup, SidebarRow, ToolbarButton } from '@acaprino/sigrid/layout';
 import { formatKeys, useCommand } from '@acaprino/sigrid/assemblies';
-import { AppWindow, defineApp, startApp, useNotify, useWindow, type AppView } from '@acaprino/imago';
+import { AppWindow, defineApp, focusContent, startApp, useNotify, useWindow, type AppView } from '@acaprino/imago';
 import '@acaprino/sigrid/styles.css';
 import { DAILY_CHECK_INTERVAL, EMPTY_DRAFT, KINDS, STATES, keepDemoData, readDemoData, type Item, type Kind, type State } from './items';
 import { Broken, Form, ItemDetails, Items, mend, Words } from './screens';
@@ -25,6 +25,14 @@ const DEMO = defineApp({
 
 type View = 'items' | 'new' | 'notices' | 'broken' | 'window' | 'studio';
 type CheckJob = { ids: ReadonlySet<string>; daily: boolean; progress: number };
+
+const VIEW_LABELS: Record<View, string> = {
+  items: 'Items', new: 'New item', notices: 'Notices', broken: 'Failure', window: 'Window', studio: 'UI Studio',
+};
+const VIEWS: readonly AppView<View>[] = [
+  { id: 'items', label: VIEW_LABELS.items, command: 'Go to Items', icon: 'layers' },
+  { id: 'notices', label: VIEW_LABELS.notices, command: 'Go to Notices', icon: 'info' },
+];
 
 function Demo() {
   const notify = useNotify();
@@ -89,10 +97,21 @@ function Demo() {
   }, [items, job]);
 
   const { holds } = KINDS.find(({ id }) => id === kind)!;
-  const shown = items.filter((item) => (state === null || item.state === state) && holds(item) && item.title.toLowerCase().includes(asked.toLowerCase()));
+  const query = asked.toLowerCase();
+  const matches = (item: Item) => (state === null || item.state === state) && holds(item) && item.title.toLowerCase().includes(query);
+  const shown = items.filter(matches);
+  const clearFilters = () => {
+    setState(null);
+    setKind('all');
+    setAsked('');
+  };
   const go = (next: View) => {
     setChosenId(null);
     setView(next);
+  };
+  const openView = (next: View) => {
+    go(next);
+    focusContent();
   };
   const filter = (next: State | null) => {
     setState(next);
@@ -119,37 +138,34 @@ function Demo() {
       };
       setData((now) => ({ items: [item, ...now.items], draft: EMPTY_DRAFT, nextId: now.nextId + 1 }));
       setTried(false);
-      filter(null);
+      if (!matches(item)) clearFilters();
+      go('items');
     },
     undo: {
       label: `«${title}» is in the list.`,
       run: () => setData((now) => ({ ...now, items: now.items.filter(({ id }) => id !== itemId) })),
     },
   });
+  useCommand({ id: 'demo.new', label: VIEW_LABELS.new, group: 'Items', icon: <Icon name="plus" />, when: view !== 'new', run: () => openView('new') });
   useCommand({
     id: 'demo.check', label: 'Check all items', group: 'Items', keys: 'Ctrl+Enter', icon: <Icon name="refresh" />, when: job === null,
     run: () => setJob((running) => running ?? { ids: new Set(items.map(({ id }) => id)), daily: false, progress: 0 }),
   });
   useCommand({ id: 'demo.close', label: 'Close the details', group: 'Items', keys: 'Escape', icon: <Icon name="close" />, when: chosen !== null, run: () => setChosenId(null) });
+  useCommand({ id: 'demo.failure', label: 'Go to Failure', group: 'Demo tools', icon: <Icon name="alert" />, checked: view === 'broken', run: () => openView('broken') });
+  useCommand({ id: 'demo.window', label: 'Go to Window', group: 'Demo tools', icon: <Icon name="windowMaximize" />, checked: view === 'window', run: () => openView('window') });
   useCommand({ id: 'demo.studio', label: 'Open UI Studio', group: 'Views', keys: 'Ctrl+Shift+U', icon: <Icon name="colors" />, checked: view === 'studio', run: () => go('studio') });
   useCommand({
     id: 'demo.mend', label: 'Mend the screen', group: 'Views', when: view === 'broken',
     run: () => { mend(); notify('The screen is mended. Try it again.'); },
   });
 
-  const views: AppView<View>[] = [
-    { id: 'items', label: 'Items', command: 'Go to Items', icon: 'layers', count: items.length },
-    { id: 'new', label: 'New item', command: 'Go to New item', icon: 'plus' },
-    { id: 'notices', label: 'Notices', command: 'Go to Notices', icon: 'info' },
-    { id: 'broken', label: 'Failure', command: 'Go to Failure', icon: 'alert' },
-    { id: 'window', label: 'Window', command: 'Go to Window', icon: 'windowMaximize' },
-  ];
   return (
     <AppWindow
-      views={views}
+      views={VIEWS}
       view={view}
       onView={go}
-      contentLabel={view === 'studio' ? 'UI Studio' : undefined}
+      contentLabel={VIEW_LABELS[view]}
       tools={
         <ToolbarButton label="UI Studio" icon={<Icon name="colors" />} shortcut={formatKeys('Ctrl+Shift+U')} pressed={view === 'studio'} onClick={() => go(view === 'studio' ? 'items' : 'studio')} />
       }
@@ -157,7 +173,7 @@ function Demo() {
       status={
         <>
           {job === null ? <Badge tone="success">Ready</Badge> : <Badge tone="info">Checking</Badge>}
-          {job === null ? <Text variant="soft">{items.length} items</Text> : <Progress aria-label="Items checked" value={job.progress} size="sm" inline />}
+          {job !== null && <Progress aria-label="Items checked" value={job.progress} size="sm" inline />}
           <Spacer />
           <Text>{window_.own ? 'Window' : 'Browser'}</Text>
         </>
@@ -165,7 +181,7 @@ function Demo() {
       sidebar={(sidebar) => (
         <Sidebar aria-label="States" header={<SidebarRow>States <Count value={STATES.length} label="states" /></SidebarRow>} {...sidebar}>
           <SidebarGroup>
-            <NavItem icon={<Icon name="all" />} current={view === 'items' && state === null} end={<Count value={items.length} label="items" reserve />} onClick={() => { sidebar.onOpenChange(false); filter(null); }}>All</NavItem>
+            <NavItem icon={<Icon name="all" />} current={view === 'items' && state === null} onClick={() => { sidebar.onOpenChange(false); filter(null); }}>All</NavItem>
             {STATES.map(({ id, label, icon }) => (
               <NavItem key={id} icon={<Icon name={icon} />} current={view === 'items' && state === id} end={<Count value={items.filter((item) => item.state === id).length} label="items" reserve />} onClick={() => { sidebar.onOpenChange(false); filter(id); }}>{label}</NavItem>
             ))}
@@ -180,14 +196,19 @@ function Demo() {
       actions={view === 'items' ? (
         <>
           <Button variant="outline" command="demo.check"><Icon name="refresh" />Check all</Button>
-          <Button onClick={() => go('new')}><Icon name="plus" />New item</Button>
+          <Button command="demo.new"><Icon name="plus" />New item</Button>
         </>
       ) : view === 'broken' ? <Button variant="outline" command="demo.mend"><Icon name="check" />Mend the screen</Button> : undefined}
-      footer={<Text>{shown.length} of {items.length} shown</Text>}
       hints={['demo.check']}
     >
       <InteractionSound enabled={sound} />
-      {view === 'items' && <Items items={shown} chosen={chosen} choose={({ id }) => setChosenId(id)} asked={asked} ask={setAsked} field={field} kind={kind} filter={setKind} />}
+      {view === 'items' && (
+        <Items
+          items={shown} chosen={chosen} choose={({ id }) => setChosenId(id)}
+          asked={asked} ask={setAsked} field={field} kind={kind} filter={setKind}
+          clearFilters={state !== null || kind !== 'all' || query !== '' ? clearFilters : undefined}
+        />
+      )}
       {view === 'new' && (
         <Form
           draft={draft}
