@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { colorTheme, spotOf } from '@acaprino/sigrid';
 import { defineApp } from '../lib/app.js';
-import { accentsOf, SHELL_TONE, shellTheme } from '../lib/preset.js';
+import { accentsOf, motionOf, SHELL_MOTION, SHELL_TONE, shellTheme } from '../lib/preset.js';
+import { languageOf, SHELL_WORDS, shellWords } from '../lib/words.js';
 
 describe('the accent', () => {
   test('defineApp refuses what is not a colour', () => {
@@ -19,6 +20,33 @@ describe('the accent', () => {
     assert.equal(defineApp(app).ownKeysIn, undefined);
     assert.equal(defineApp({ ...app, ownKeysIn: '.xterm, .cm-editor' }).ownKeysIn, '.xterm, .cm-editor');
     for (const ownKeysIn of ['', '  ']) assert.throws(() => defineApp({ ...app, ownKeysIn }), /ownKeysIn of x/);
+  });
+});
+
+describe('what the person chooses', () => {
+  const app = { id: 'muro', name: 'Muro', lang: 'it', accent: '#00714f', storage: { scheme: 's', zoom: 'z', sidebar: 'b' } };
+
+  test('the keys of motion and sound are the app\'s id with their word, until the app names its own', () => {
+    assert.deepEqual(defineApp(app).storage, { scheme: 's', zoom: 'z', sidebar: 'b', motion: 'muro.motion', sound: 'muro.sound' });
+    assert.deepEqual(defineApp({ ...app, storage: { ...app.storage, motion: 'm', sound: 'n' } }).storage, { scheme: 's', zoom: 'z', sidebar: 'b', motion: 'm', sound: 'n' });
+  });
+
+  test('the suite moves until the person says otherwise: Calm, Fluent, at 90% of Sigrid\'s times, kept under the app\'s key', () => {
+    assert.deepEqual([SHELL_MOTION.enabled, SHELL_MOTION.settings.preset, SHELL_MOTION.ease, SHELL_MOTION.pace], [true, 'calm', 'fluent', 0.9]);
+    assert.deepEqual(motionOf(defineApp(app)), { storageKey: 'muro.motion', defaultEnabled: true });
+  });
+
+  test('the shell speaks the languages Sigrid speaks, and English for another', () => {
+    assert.deepEqual(['it', 'IT', 'it-IT', 'en', 'en-GB', 'de', ''].map(languageOf), ['it', 'it', 'it', 'en', 'en', 'en', 'en']);
+    assert.equal(shellWords('en'), SHELL_WORDS);
+    assert.equal(shellWords('de'), SHELL_WORDS);
+    const italian = shellWords('it');
+    assert.deepEqual(Object.keys(italian).sort(), Object.keys(SHELL_WORDS).sort());
+    for (const [name, word] of Object.entries(italian)) {
+      const english = SHELL_WORDS[name as keyof typeof SHELL_WORDS];
+      assert.equal(typeof word, typeof english, name);
+      assert.notEqual(typeof word === 'function' ? (word as (...parts: string[]) => string)('a', 'b') : word, typeof english === 'function' ? (english as (...parts: string[]) => string)('a', 'b') : english, `${name} is not translated`);
+    }
   });
 });
 

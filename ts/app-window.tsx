@@ -157,6 +157,7 @@ export function AppWindow<Id extends string>({ views, view, onView, tools, statu
       <AppShell
         frame="sheet"
         desktop={own}
+        sidebarStorageKey={`${app.storage.sidebar}.width`}
         contentLabel={contentLabel ?? views.find(({ id }) => id === view)?.label ?? app.name}
         titleBar={
           <TitleBar dragProps={own ? DRAG_REGION : undefined} windowControls={own ? <WindowControls {...controls} {...snap} /> : undefined}>

@@ -44,8 +44,9 @@ tokens, up to v0.4.1, are gone: the look and the components are Sigrid's.
   shell's `useInteractionUndo` handles notices and `Z` undo automatically, and `cue` + `useInteractionCue` for distant targets).
   Never mount a second `InteractionProvider` or `useInteractionUndo` in an app (`shell-import`), and verify flows via
   `useInteractionEvents` or `window.__sigridInteractions`.
-- No class, no style and no stylesheet in this repository: `npm run check` (`sigrid-check` with `own-class`, on `ts/` and on
-  the demo's page) stays green, as well as `npm test` and `npm run test:demo`.
+- No class, no style and no stylesheet in this repository: `npm run check` (`sigrid-audit`, Sigrid's unified audit: its
+  `sigrid-check` with `own-class`, the theme, the scale and the flows, on `ts/` and on the demo's page) stays green, as well
+  as `npm test` and `npm run test:demo`, which also measures the demo as drawn with Sigrid's `auditPage`.
 - What the suite needs and Sigrid lacks is added to Sigrid. Imago re-exports nothing of it. A prop is added to `AppWindow` when a
   second app needs it; until then the need is met by a region.
 - One way for each need. A name the package removes is removed, not kept as an alias; a name removed or renamed gets a

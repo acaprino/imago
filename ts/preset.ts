@@ -1,6 +1,7 @@
 // The look of the suite, after Xiox: a theme of Sigrid's engine, made from the one colour of an app. Imago computes no colour:
 // it names the suite's choices (the ground's hue, the corners, the keys, the borders, the tabs) and Sigrid does the rest.
-import { applyDensity, applyFont, colorTheme, spotOf, SYSTEM_FONT, type ThemeDef, type ThemeTone } from '@acaprino/sigrid';
+import { applyDensity, applyFont, colorTheme, DEFAULT_MOTION_SETTINGS, spotOf, SYSTEM_FONT, type ThemeDef, type ThemeTone } from '@acaprino/sigrid';
+import type { KeptMotion, KeptMotionOptions } from '@acaprino/sigrid/assemblies';
 
 // What the suite asks of Sigrid by name, beside its colours. Each is a choice Sigrid leaves off: the theme's own here, then
 // the tone, then what is put on the page.
@@ -16,8 +17,28 @@ const HOOKS = {
 /** The tone as the colours are written: Sigrid's default one would make them more saturated. */
 export const SHELL_TONE: ThemeTone = { intensity: 'theme', light: 'theme' };
 
-/** How the suite moves: Sigrid's Calm preset with Fluent curves at 90% of Sigrid's durations. */
-export const SHELL_MOTION = { ease: 'fluent', pace: 0.9, settings: { preset: 'calm' } } as const;
+/**
+ * How the suite moves until the person chooses: Sigrid's Calm preset with Fluent curves at 90% of Sigrid's durations.
+ * It is the start of a choice that is the person's, kept between starts (Sigrid's `useKeptMotion`).
+ */
+export const SHELL_MOTION: KeptMotion = { enabled: true, ease: 'fluent', pace: 0.9, settings: { ...DEFAULT_MOTION_SETTINGS, preset: 'calm' } };
+
+/** Where the person's choice of motion is kept, as Sigrid's hooks of it are asked: the app moves until the person says otherwise. */
+export const motionOf = (app: { storage: { motion: string } }): KeptMotionOptions => ({ storageKey: app.storage.motion, defaultEnabled: true });
+
+/**
+ * Keeps the suite's motion as the choice under `key` where nothing is kept yet, so that Sigrid's kept motion starts from it
+ * and the person's own choice, once made, takes its place.
+ * shortcut: a browser that gives no storage at all starts from Sigrid's own motion, at Sigrid's pace; until Sigrid's kept
+ * motion takes the start of an app.
+ */
+export function keepShellMotion(key: string): void {
+  try {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(SHELL_MOTION));
+  } catch {
+    // No storage here.
+  }
+}
 
 /** Puts on the page what is not the theme's. The bold tabs are at 700, which the system's font has and Sigrid's do not. */
 export function dress(root: HTMLElement): void {

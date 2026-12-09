@@ -42,8 +42,8 @@ They compile or test, so GitHub Actions runs them and no developer's machine doe
 | Command | What |
 |---|---|
 | `npm run build` | Compiles the package into `lib/`, type-checks it and the demo's page, and builds the page. |
-| `npm run check` | `sigrid-check`, with the rule `own-class`, on `ts/` and on the demo's page. |
-| `npm run test:demo` | Opens the built demo in a browser, in both schemes and at the widths where the frame changes, and in a window that pretends to be Tauri's. Its photographs are in `examples/demo/shots/`, and in the artifact `demo-shots` of a release run. |
+| `npm run check` | `sigrid-audit`, Sigrid's unified audit (its `sigrid-check` with the rule `own-class`, the theme and its contrast, the scale and the flows), on `ts/` and on the demo's page. |
+| `npm run test:demo` | Opens the built demo in a browser, in both schemes and at the widths where the frame changes, and in a window that pretends to be Tauri's, and measures each view as drawn with Sigrid's `auditPage`. Its photographs are in `examples/demo/shots/`, and in the artifact `demo-shots` of a release run. |
 | `npm run test:install` | Packs the package as a release gives it, installs it in an empty project and imports it. |
 | `npm test` | The unit tests (`node --test`), the document tests and the tests of `imago-check` included. |
 | `npm run verify` | All of the above and `cargo test -p imago-shell`. Verify on develop runs only the fast ones, on Linux (`.github/verify.json`); the release runs the rest, `test:demo` in its job `demo` ([AGENTS.md](AGENTS.md), "Minimal checks on develop"). |

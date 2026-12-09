@@ -8,7 +8,10 @@ export interface AppDefinition {
   id: string;
   /** Its name, as the title bar writes it. */
   name: string;
-  /** The language of its words, for the page (`it`, `en`). */
+  /**
+   * The language of its words, for the page (`it`, `en`). Sigrid's parts and the shell speak it by themselves where Sigrid
+   * speaks it (English and Italian), with its dates and numbers; another language is drawn in English, but for the app's own words.
+   */
   lang: string;
   /** Its one colour, as `#rrggbb`. It gives the app its hue; the theme is the suite's, light and dark. */
   accent: string;
@@ -19,10 +22,17 @@ export interface AppDefinition {
    * `loud` use the complementary spot. Pass `#rrggbb` to choose a colour, or `none` to use one colour.
    */
   spot?: 'quiet' | 'balanced' | 'loud' | 'none' | (string & {});
-  /** The words in its language: Sigrid's, and the shell's. Absent: English. */
+  /**
+   * Words of the app's own in place of Sigrid's and of the shell's, some or all. Absent: those of its language (`lang`), which
+   * an app in English or Italian does not translate.
+   */
   words?: { sigrid?: WordsOverride; shell?: Partial<ShellWords> };
-  /** The keys of the browser's storage for the scheme (light, dark or the system's), for the zoom and for the collapsed sidebar. */
-  storage: { scheme: string; zoom: string; sidebar: string };
+  /**
+   * The keys of the browser's storage for the scheme (light, dark or the system's), for the zoom and for the sidebar (whether
+   * it is collapsed and, under the same key with `.width`, how wide the person made it), and for the person's choice of how
+   * the app moves and sounds. `motion` and `sound` absent: the app's id with `.motion` and `.sound`.
+   */
+  storage: { scheme: string; zoom: string; sidebar: string; motion?: string; sound?: string };
   /**
    * What the app says is kept, and the app draws it in a place of its own (`useNotices`): a notice that asks for nothing does not
    * float over the page, and is heard by a screen reader. An error, and a notice with a button, float as in any app. Absent: every
@@ -37,9 +47,10 @@ export interface AppDefinition {
   ownKeysIn?: string;
 }
 
-/** An app, with the theme computed from its colour. */
+/** An app, with the theme computed from its colour and every key of its storage. */
 export interface App extends AppDefinition {
   readonly theme: ThemeDef;
+  readonly storage: Required<AppDefinition['storage']>;
 }
 
 /** The definition of an app, checked, with its theme. */
@@ -47,5 +58,6 @@ export function defineApp(app: AppDefinition): App {
   if (!/^#[0-9a-f]{6}$/i.test(app.accent)) throw new Error(`the accent of ${app.id} is ${app.accent}, not a colour as #rrggbb`);
   if (app.spot !== undefined && !/^(quiet|balanced|loud|none|#[0-9a-f]{6})$/i.test(app.spot)) throw new Error(`the spot of ${app.id} is ${app.spot}, not quiet, balanced, loud, none or a colour as #rrggbb`);
   if (app.ownKeysIn !== undefined && !app.ownKeysIn.trim()) throw new Error(`ownKeysIn of ${app.id} is empty: give a selector, or leave it out`);
-  return { ...app, theme: shellTheme(app) };
+  const storage = { ...app.storage, motion: app.storage.motion ?? `${app.id}.motion`, sound: app.storage.sound ?? `${app.id}.sound` };
+  return { ...app, storage, theme: shellTheme(app) };
 }

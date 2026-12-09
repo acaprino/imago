@@ -1,6 +1,7 @@
 // node tests/demo.mjs, after `npm run build` (it opens what `npm run demo:web` built, examples/demo/dist).
 // The demo app in a browser, and in a window that only pretends to be Tauri's. At each width where the frame changes and in
-// both schemes nothing overflows, the views are where the width puts them and the shared controls keep their places; then
+// both schemes nothing overflows, the views are where the width puts them, the shared controls keep their places and Sigrid's
+// audit of the page as drawn (`auditPage`: sizes, spaces, corners, contrast, targets) finds nothing; then
 // the keys, the palette, the focus, the notices, a screen of two views, a screen that fails, and what the window is told. Photographs of the page
 // go to examples/demo/shots.
 import assert from 'node:assert/strict';
@@ -9,6 +10,7 @@ import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_MOTION_SETTINGS, motionVariables } from '@acaprino/sigrid';
+import { auditPage } from '@acaprino/sigrid/page-audit';
 import { chromium } from 'playwright';
 import { SHELL_MOTION } from '../lib/preset.js';
 
@@ -78,7 +80,7 @@ const browser = await chromium.launch({ args: ['--disable-lcd-text'] });
 const failures = [];
 
 /** Opens the page in a context of its own, with `scheme` as the choice kept, and runs `look` on it; an error of the page fails it. */
-async function onPage(name, { width = 1440, scheme, system = 'light', own = false, kept, glass, refused, reduced = false, touch = false, mobile = false, expected } = {}, look) {
+async function onPage(name, { width = 1440, scheme, system = 'light', own = false, kept, glass, refused, reduced = false, touch = false, mobile = false, expected, query = '' } = {}, look) {
   const context = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: system, reducedMotion: reduced ? 'reduce' : 'no-preference', hasTouch: touch, isMobile: mobile });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -91,7 +93,7 @@ async function onPage(name, { width = 1440, scheme, system = 'light', own = fals
   if (scheme) await page.addInitScript((value) => { if (!localStorage.getItem('imago.scheme')) localStorage.setItem('imago.scheme', value); }, scheme);
   if (own) await page.addInitScript(fakeWindow, { kept, glass, refused });
   const load = async () => {
-    await page.goto(url);
+    await page.goto(url + query);
     await page.waitForSelector('[data-slot="app-shell"]');
   };
   try {
@@ -142,6 +144,15 @@ const overflow = (page) => still(page).then(() => page.evaluate(() => {
   }
   return out;
 }));
+
+/**
+ * What Sigrid's audit finds on the page as it is drawn now, but for the shortfalls of Sigrid's own parts (`known`), which are
+ * not an app's to mend: a size or a weight of text off the scale, a space off the grid, a corner, a colour or a size written
+ * by hand, text under its contrast, and with a finger (`touch`: a view that emulates one) a target that is too small.
+ */
+const AUDIT_IGNORE = [{ selector: '[data-slot="hover-highlight"]', rule: 'inline-style', reason: 'the pill Sigrid moves under the pointer: its corner is written by the movement, not by the app' }];
+const audit = (page, touch = false) => still(page).then(() => page.evaluate(auditPage, { touch, ignore: AUDIT_IGNORE }))
+  .then(({ findings }) => findings.filter(({ known }) => !known).map(({ rule, where, text, message }) => `${rule} at ${where} «${text}»: ${message}`));
 
 const scheme = (page) => page.evaluate(() => document.documentElement.dataset.scheme);
 const tab = (page, view) => page.locator(NAVIGATION).getByRole('button', { name: VIEWS[view], exact: true });
@@ -199,7 +210,7 @@ const places = async (page) => {
 const FORM = (width, own) => (width >= 860 ? 'title-bar' : width < 620 && !own ? 'app-shell-bottom' : 'app-shell-tabs');
 
 /** Every view at one width: no overflow, the views in their one place, the shared controls where they were; a photograph of each. */
-async function everyView(page, name, width, own) {
+async function everyView(page, name, width, own, touch = false) {
   const photographed = SHOTS.includes(width);
   const first = [];
   for (const view of Object.keys(VIEWS)) {
@@ -213,6 +224,7 @@ async function everyView(page, name, width, own) {
     }
     if (photographed) await shot(page, `${name}-${view}`);
     assert.deepEqual(await overflow(page), [], `${view}: overflow`);
+    assert.deepEqual(await audit(page, touch), [], `${view}: the page as drawn`);
     const form = FORM(width, own);
     const navigation = page.locator(`[data-slot="${form}"]`).locator(NAVIGATION);
     assert.equal(await page.locator(NAVIGATION).count(), 1, 'the views are drawn once');
@@ -244,7 +256,7 @@ try {
       // The system says the other scheme: what is drawn is the choice.
       const mobile = width === 390;
       await onPage(`${chosen} at ${width}`, { width, scheme: chosen, system: chosen === 'dark' ? 'light' : 'dark', touch: mobile, mobile, expected: 'items.json' }, async (page) => {
-        await everyView(page, `${chosen}-${width}`, width, false);
+        await everyView(page, `${chosen}-${width}`, width, false, mobile);
         assert.equal(await scheme(page), chosen);
       });
     }
@@ -763,6 +775,40 @@ try {
     assert.ok(scripts.some((script) => MOTION.test(script)), `nothing of the motion was loaded: ${scripts.join(' ')}`);
   });
 
+  await onPage('how the app moves is the person\'s choice: the suite\'s until they choose, a command of the palette, and kept', {}, async (page) => {
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('imago-demo.motion')));
+    const moving = () => page.evaluate(() => document.documentElement.hasAttribute('data-motion'));
+    const option = (name) => page.getByRole('option').filter({ hasText: name });
+    // Nobody chose yet: the suite's motion is what is kept, and what is on the page.
+    assert.deepEqual(await kept(), JSON.parse(JSON.stringify(SHELL_MOTION)));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-motion'));
+    await palette(page, 'motion');
+    assert.deepEqual(await page.getByRole('option').allTextContents(), ['No motion', 'Rich motion', 'Calm motion', 'Minimal motion']);
+    assert.equal(await optionDescription(option('Calm motion')), 'Checked');
+    await option('No motion').click();
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-motion'));
+    assert.equal((await kept()).enabled, false);
+    await open(page, 'notices');
+    assert.equal(await movements(page), 0, 'a view that opens with no motion');
+    // The next start is as the person left it, from its first frame.
+    await page.reload();
+    await page.waitForSelector('[data-slot="app-shell"]');
+    assert.equal(await moving(), false);
+    await palette(page, 'motion');
+    assert.equal(await optionDescription(option('No motion')), 'Checked');
+    await option('Minimal motion').click();
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-motion'));
+    assert.deepEqual([(await kept()).enabled, (await kept()).settings.preset], [true, 'quiet']);
+    // The same choice in the app's settings, with Sigrid's own control of it.
+    await page.keyboard.press('Control+Shift+U');
+    const animations = page.getByRole('switch', { name: 'Animations' });
+    assert.equal(await animations.isChecked(), true);
+    await animations.focus();
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-motion'));
+    assert.equal((await kept()).enabled, false);
+  });
+
   await onPage('a person who asked for less motion sees none', { reduced: true }, async (page, scripts) => {
     const moving = [];
     const look = async (what) => { if (await movements(page)) moving.push(what); };
@@ -1096,6 +1142,7 @@ try {
           await still(page);
           if (width === 1440) await shot(page, `studio-${tabName.toLowerCase()}-${chosen}`);
           assert.deepEqual(await overflow(page), [], `studio ${tabName} at ${width}, ${chosen}: overflow`);
+          assert.deepEqual(await audit(page), [], `studio ${tabName} at ${width}, ${chosen}: the page as drawn`);
         }
       });
     }
@@ -1132,12 +1179,16 @@ try {
     await automatic.click();
     assert.equal(await automatic.getAttribute('aria-checked'), 'true');
 
-    // Opt-in procedural interaction sounds (`SoundChoice` + `InteractionSound`): toggles cleanly with keyboard Space and survives visual look reset.
+    // Opt-in interaction sounds, the shell's (`useSoundChoice` into Sigrid's `SoundSettings`): off until the person turns them on,
+    // kept under the app's key, toggled cleanly with keyboard Space, and untouched by a reset of the visual look.
+    const soundKept = () => page.evaluate(() => JSON.parse(localStorage.getItem('imago-demo.sound') ?? 'null'));
     const soundSwitch = page.getByRole('switch', { name: 'Interaction sounds' });
     assert.equal(await soundSwitch.isChecked(), false);
+    assert.equal(await soundKept(), null, 'a choice nobody made is not kept as one');
     await soundSwitch.focus();
     await page.keyboard.press('Space');
     assert.equal(await soundSwitch.isChecked(), true);
+    assert.equal((await soundKept()).enabled, true);
 
     await back.click();
     await page.waitForFunction((want) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() === want && document.documentElement.dataset.density === 'compact', before);
@@ -1145,6 +1196,7 @@ try {
     await soundSwitch.focus();
     await page.keyboard.press('Space');
     assert.equal(await soundSwitch.isChecked(), false);
+    assert.equal((await soundKept()).enabled, false);
 
     // Interaction bridge + automatic shell Undo + Z key (R12) + distant cue + zero orphans.
     await page.getByRole('tab', { name: 'Events' }).click();
@@ -1160,6 +1212,21 @@ try {
     assert.equal(await page.getByRole('list', { name: 'Studio samples' }).getByRole('listitem').count(), 3);
     const traceAfterUndo = await page.evaluate(() => window.__sigridInteractions?.events().map((e) => `${e.kind}:${e.source}:${e.commandId ?? ''}`) ?? []);
     assert.ok(traceAfterUndo.includes('undo:keyboard:studio.archive'), traceAfterUndo.join(', '));
+
+    // An undo that fails says so in the place of its notice, as an error that stays, and its button tries it again.
+    // A checkbox's own input is hidden: the person presses its label.
+    await page.getByText('Fail the next undo of an archived sample once', { exact: true }).click();
+    assert.equal(await page.getByRole('checkbox', { name: 'Fail the next undo of an archived sample once' }).isChecked(), true);
+    await page.getByRole('button', { name: 'Archive sample' }).click();
+    await page.getByText('Archived «Release checklist»', { exact: true }).waitFor();
+    await page.keyboard.press('z');
+    await page.getByText('Could not undo: Archived «Release checklist»', { exact: true }).waitFor();
+    // The notice that offered the undo gives way to the failure.
+    await page.getByText('Archived «Release checklist»', { exact: true }).waitFor({ state: 'hidden' });
+    assert.equal(await page.getByRole('list', { name: 'Studio samples' }).getByRole('listitem').count(), 2, 'nothing was taken back');
+    await page.getByRole('button', { name: /^Retry undo/ }).click();
+    await page.getByText('Could not undo: Archived «Release checklist»', { exact: true }).waitFor({ state: 'hidden' });
+    assert.equal(await page.getByRole('list', { name: 'Studio samples' }).getByRole('listitem').count(), 3);
 
     // Hold-to-confirm destructive button (`Button hold`): plain click is ignored, 500ms hold commits + offers Z undo.
     const clearBtn = page.getByRole('button', { name: 'Hold to clear' });
@@ -1206,6 +1273,23 @@ try {
       commitsBeforeValidate,
       'duplicate tag rejection must not emit a commit event',
     );
+  });
+
+  await onPage('an app in Italian: the shell and Sigrid\'s parts speak it by themselves, with its dates and numbers', { query: '?it' }, async (page) => {
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'it');
+    const bar = page.locator('[data-slot="title-bar"]');
+    // The shell's words, and Sigrid's.
+    await bar.getByRole('button', { name: 'Passa al tema chiaro' }).waitFor();
+    await bar.getByRole('button', { name: /^Comandi/ }).waitFor();
+    await palette(page, 'tema');
+    assert.deepEqual(await page.getByRole('option').allTextContents(), ['Tema chiaro', 'Tema scuro', 'Tema di sistema']);
+    await page.keyboard.press('Escape');
+    await palette(page, 'movimento');
+    assert.deepEqual(await page.getByRole('option').allTextContents(), ['Nessun movimento', 'Movimento ricco', 'Movimento calmo', 'Movimento minimo']);
+    await page.keyboard.press('Escape');
+    // The key of the search, where the view has one, is named in the foot in the app's language.
+    assert.match(await page.locator('[data-slot="key-hints"]').textContent(), /Cerca in questa vista.*Regione successiva/);
+    await shot(page, 'italian');
   });
 
   // For the eye: the top of Xiox, as Imago drew it on 2026-11-20 (tests/xiox), over the top of the demo, at twice its size.

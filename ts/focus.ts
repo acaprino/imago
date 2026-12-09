@@ -1,10 +1,11 @@
 // The focus when what held it goes (a pane that hides, a view that gives way to another, the views that move to the foot):
 // the content takes it, so the keys keep working and a screen reader is told where it is.
 import { useEffect, useLayoutEffect } from 'react';
+import { focusContent as focusFrameContent } from '@acaprino/sigrid';
 
-/** Gives the focus to the content of the frame. */
+/** Gives the focus to the content of the frame: Sigrid's own way to it, so the shell looks for no part by its attributes. */
 export function focusContent(): void {
-  document.querySelector<HTMLElement>('[data-slot="app-shell-content"]')?.focus({ preventScroll: true });
+  focusFrameContent();
 }
 
 // What had the focus last: once hidden or removed the page no longer says it.

@@ -31,12 +31,14 @@ The design system up to 0.4.1 (the CSS, the renderers, the two looks, the graphs
 - Sigrid and React are peers, so that an app has one copy of each.
 - A part the suite needs and Sigrid lacks is added to Sigrid, not to Imago or to an app.
 
-The app calls, each once: `defineApp`, `startApp`, `AppWindow`. Inside: `useNotify`, `useNotices`, `useWindow`, `useGlass`, `useFocusKept`,
-`focusContent`, and `ScreenBoundary` round a part that may fail. [using-imago.md](using-imago.md), section 3, has them.
+The app calls, each once: `defineApp`, `startApp`, `AppWindow`. Inside: `useNotify`, `useNotices`, `useWindow`, `useGlass`, `useLook`,
+`useMotionChoice`, `useSoundChoice`, `useFocusKept`, `focusContent`, and `ScreenBoundary` round a part that may fail.
+[using-imago.md](using-imago.md), section 3, has them.
 
 - An app does not write what the shell draws or wires once for the whole window: `AppShell`, `TitleBar`, `WindowControls`, `CommandPalette`, `CommandsProvider`,
-  `InteractionProvider`, `useInteractionUndo`, `Toasts` and `useSchemeCommands` are the shell's (rule `shell-import`). It writes its own `Sidebar`, `Inspector`, `Panel` and
-  commands (`useCommand`).
+  `InteractionProvider`, `useInteractionUndo`, `Toasts`, `useSchemeCommands`, and what keeps and plays the person's motion and
+  sound (`applyKeptMotion`, `useKeptMotion`, `useMotionCommands`, `InteractionSound`, `useKeptSound`) are the shell's (rule
+  `shell-import`). It writes its own `Sidebar`, `Inspector`, `Panel` and commands (`useCommand`).
 
 ## Principles and philosophy (for developers and coding agents)
 
@@ -60,19 +62,25 @@ consistent and visceral suite apps without inventing glue code or custom styles:
    - **Undo-first for reversible actions (R12):** attach `undo` to `useCommand` or `Button` (`onAction`) instead of asking with
      a dialog or building manual toast and keyboard listeners. Imago's shell mounts `useInteractionUndo` once: every commit
      carrying `undo` opens a notice through `useNotify` with the `Z` hint, keeps up to ten entries in reverse time order,
-     blocks double undo and binds `Z` outside text fields and `ownKeysIn`. Reserve `ConfirmDialog` for irreversible destruction only.
+     blocks double undo and binds `Z` outside text fields and `ownKeysIn`. An undo that fails (it throws, rejects or
+     returns `false`) says so in the place of its notice, as an error that stays, with a button that tries it again.
+     Reserve `ConfirmDialog` for irreversible destruction only.
    - **Cross-component cues over prop drilling:** link an action to a distant `Count` (`cue` prop), badge or section with `cue`
      and `useInteractionCue` (coalesced within `CUE_COOLDOWN_MS`, 160 ms, so bulk updates stay calm) rather than effect chains.
-   - **Single root observer for feedback and sound:** mount `InteractionSound` (paired with `SoundChoice` in look settings) for
-     opt-in procedural Web Audio cues, or subscribe once with `useInteractionEvents` for analytics or native feedback
+   - **Single root observer for feedback and sound:** the shell mounts Sigrid's `InteractionSound` once for the window, off
+     until the person turns it on; an app offers the choice in its settings with `useSoundChoice` and Sigrid's `SoundSettings`,
+     and plays no sound by hand. Subscribe once with `useInteractionEvents` for analytics or native feedback
      (`useInteractionFeedback` from `@acaprino/sigrid/tauri`, opt-in and silent in a browser).
 4. **Built to be verified by people and coding agents.** Never guess a component name or prop: read Sigrid's `agents/catalog.json`
-   and run `npx imago-check` and `npx sigrid-check` before finishing UI work. For end-to-end verification, Playwright and coding
-   agents can read the active bridge's trace and orphan diagnostics from `window.__sigridInteractions` alongside accessible roles.
+   and run `npx imago-check` and `npx sigrid-audit` (Sigrid's unified audit: `sigrid-check`, the theme, the scale and the
+   flows) before finishing UI work. For end-to-end verification, Playwright and coding agents can read the active bridge's
+   trace and orphan diagnostics from `window.__sigridInteractions` alongside accessible roles, and measure a screen as it is
+   drawn with `auditPage` of `@acaprino/sigrid/page-audit`.
 
 ## Shell behaviour
 - The person collapses the sidebar to its rail, and opens it again, with the button at its head and with a command of the palette.
-  It is open at first, and the choice is kept under the app's own storage key. Its head is the name of the list and its count.
+  It is open at first, and the choice is kept under the app's own storage key, as is the width the person drags it to. Its
+  head is the name of the list and its count.
 - An app with an engine that takes the keys for itself (a terminal, a code editor) gives `ownKeysIn` to `defineApp`: the selector
   of those engines, `'.xterm, .cm-editor'`, and no other. In them the shell takes away no key of the browser and runs no key of a
   command, so Ctrl+R, F and K reach the engine; everywhere else the shell's keys stay as they are. An app never calls
@@ -84,6 +92,13 @@ consistent and visceral suite apps without inventing glue code or custom styles:
   notice with a button, float in every app.
 - What ends while the person is elsewhere is said on the desktop (`tell` of `useWindow`), only for what they wait for, and the app
   has a setting to turn it off. It is never the one place a thing is said: what it says is on the page too.
+- The app names its language (`lang` of `defineApp`) and translates nothing of Sigrid or of the shell: where Sigrid speaks it
+  (English and Italian) its parts and the shell's own words are in it, with its dates and numbers (`WordsProvider` with
+  `WORDS_BY_LANGUAGE` and `LOCALE_BY_LANGUAGE`). `words` of `defineApp` is for a word the app wants to say its own way.
+- How the app moves and how it sounds are the person's choices, kept between starts under the app's own storage keys, and the
+  shell puts them on the whole window. Motion is a group of commands of the palette in every app (no motion, and Sigrid's
+  presets); an app's settings offer both with `useMotionChoice` into Sigrid's `MotionChoice` and `useSoundChoice` into
+  Sigrid's `SoundSettings`. An app starts no `useKeptMotion`, `InteractionSound` or `useKeptSound` of its own.
 - A prop is added to `AppWindow` when a second app needs it. Until then the need is met by a region.
 
 ## The look
@@ -122,8 +137,10 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
   under the view, clear of the sheet, the fill and the border of the item. The status strip is 40 tall and
   its text is that of the body. Commands is quiet: a hairline and muted text.
 - The font is the system's, Segoe UI on Windows: no font is loaded. An app sets none.
-- The whole app uses Sigrid's Calm motion preset with Fluent curves at 90% of Sigrid's durations. The line of the chosen
-  view grows from its middle. A person who asked the system for less motion sees none. Presses take effect immediately.
+- Until the person chooses, the whole app uses Sigrid's Calm motion preset with Fluent curves at 90% of Sigrid's durations.
+  The person may turn motion off or take another of Sigrid's presets, from the palette or the app's settings, and the choice
+  is kept. The line of the chosen view grows from its middle. A person who asked the system for less motion sees none,
+  whatever is kept. Presses take effect immediately. Sound is off until the person turns it on.
 - Dark until the person chooses. Light, dark and the system's look are the same three commands of the palette in every app, and
   the title bar has one switch for them, before «Commands», in a window and in a browser: an icon, the sun in dark and the moon in
   light, whose name and hint say what a press does («Switch to light», «Switch to dark», the app's words). A press draws the
@@ -142,7 +159,7 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
 - Every text has 4.5:1 on what it lies on, and every part of a control 3:1, for any one colour in both schemes: Sigrid's
   engine holds it, and Sigrid's `test/contrast.test.ts` proves it for the five apps' colours and a turn of the wheel.
 - An app of the suite writes no class, no style and no stylesheet. `sigrid-check` with its rule `own-class` is clean on its
-  sources, on Imago's `ts/` and on the demo.
+  sources, on Imago's `ts/` and on the demo; `sigrid-audit` runs it with Sigrid's other checks of the sources.
 
 ## The frame
 
@@ -188,7 +205,8 @@ the command-line program and a page served in a browser all use it. An app copie
 
 `imago-check` is a program of the package. An app runs `npx imago-check` before it says UI work is done, and in its CI. It
 reads the `"imago"` block of the app's `package.json` ([using-imago.md](using-imago.md), section 6), prints each finding as
-`file:line  rule  message` and exits 1 on any finding. What an app draws is checked by `sigrid-check`.
+`file:line  rule  message` and exits 1 on any finding. What an app draws is checked by Sigrid's tools: `sigrid-audit` on its
+sources (`sigrid-check` is one of its parts), and `sigrid-look` or `auditPage` on its pages as drawn.
 
 | Rule | What it reports |
 |---|---|

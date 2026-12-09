@@ -1,4 +1,6 @@
-// The words the shell says by itself, besides Sigrid's. An app gives its own in `defineApp`; what it leaves out is English.
+// The words the shell says by itself, besides Sigrid's, in the languages Sigrid speaks: an app names its language in
+// `defineApp` and translates nothing. What it gives of its own in `words.shell` takes the place of the shell's.
+import { WORDS_BY_LANGUAGE, type SigridLanguage } from '@acaprino/sigrid';
 
 export interface ShellWords {
   /** The name of the views, and of their group in the palette. */
@@ -18,6 +20,9 @@ export interface ShellWords {
   glass: string;
   /** A window that did not do what the person asked (`minimize`, `toggleMaximize`, `close`, `setZoom`), and why. */
   windowFailed: (call: string, cause: string) => string;
+  /** An undo that failed, named by what it would have taken back, and the button of its notice that tries it again. */
+  undoFailed: (label: string) => string;
+  retryUndo: string;
 }
 
 export const SHELL_WORDS: ShellWords = {
@@ -31,4 +36,33 @@ export const SHELL_WORDS: ShellWords = {
   toDark: 'Switch to dark',
   glass: 'Glass',
   windowFailed: (call, cause) => `The window did not answer (${call}): ${cause}`,
+  undoFailed: (label) => `Could not undo: ${label}`,
+  retryUndo: 'Retry undo',
 };
+
+const ITALIAN_SHELL_WORDS: ShellWords = {
+  views: 'Viste',
+  search: 'Cerca in questa vista',
+  noSearch: 'Questa vista non ha una ricerca.',
+  nextRegion: 'Regione successiva',
+  screenFailed: 'Impossibile mostrare questa schermata',
+  retry: 'Riprova',
+  toLight: 'Passa al tema chiaro',
+  toDark: 'Passa al tema scuro',
+  glass: 'Vetro',
+  windowFailed: (call, cause) => `La finestra non ha risposto (${call}): ${cause}`,
+  undoFailed: (label) => `Impossibile annullare: ${label}`,
+  retryUndo: 'Riprova ad annullare',
+};
+
+/** The shell's words in each language Sigrid speaks. */
+const SHELL_WORDS_BY_LANGUAGE: Readonly<Record<SigridLanguage, ShellWords>> = { en: SHELL_WORDS, it: ITALIAN_SHELL_WORDS };
+
+/** The language of Sigrid's an app's `lang` names (`it`, `it-IT`); English for one Sigrid does not speak. */
+export function languageOf(lang: string): SigridLanguage {
+  const primary = lang.trim().toLowerCase().split('-')[0]!;
+  return Object.hasOwn(WORDS_BY_LANGUAGE, primary) ? (primary as SigridLanguage) : 'en';
+}
+
+/** The shell's words in the app's language. */
+export const shellWords = (lang: string): ShellWords => SHELL_WORDS_BY_LANGUAGE[languageOf(lang)];

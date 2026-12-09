@@ -1,7 +1,6 @@
 // The demo: a small app on the shell, as an app of the suite writes it. It has its identity, its views and its screens; the
 // frame, the palette, the notices, the look and the window are the shell's.
 import { useEffect, useRef, useState } from 'react';
-import { InteractionSound } from '@acaprino/sigrid';
 import { Badge, Button, Count, Icon, Progress, Separator, Spacer, Text } from '@acaprino/sigrid/primitives';
 import { NavItem, Sidebar, SidebarGroup, SidebarRow, ToolbarButton } from '@acaprino/sigrid/layout';
 import { formatKeys, useCommand } from '@acaprino/sigrid/assemblies';
@@ -14,7 +13,8 @@ import { Studio } from './studio';
 const DEMO = defineApp({
   id: 'imago-demo',
   name: 'Imago demo',
-  lang: 'en',
+  // `?it`: the shell and Sigrid's parts speak Italian by themselves; the demo's own words stay as they are written.
+  lang: new URLSearchParams(location.search).has('it') ? 'it' : 'en',
   // design-check-ignore-next-line color-value: the demo's accent, the one colour an app gives
   accent: '#006398',
   storage: { scheme: 'imago.scheme', zoom: 'imago.zoom', sidebar: 'imago.sidebar' },
@@ -38,7 +38,6 @@ function Demo() {
   const notify = useNotify();
   const window_ = useWindow();
   const [view, setView] = useState<View>('items');
-  const [sound, setSound] = useState(false);
   const [state, setState] = useState<State | null>(null);
   const [data, setData] = useState(readDemoData);
   const { items, draft, nextId } = data;
@@ -206,7 +205,6 @@ function Demo() {
       ) : view === 'broken' ? <Button variant="outline" command="demo.mend"><Icon name="check" />Mend the screen</Button> : undefined}
       hints={['demo.check']}
     >
-      <InteractionSound enabled={sound} />
       {view === 'items' && (
         <Items
           items={shown} chosen={chosen} choose={({ id }) => setChosenId(id)}
@@ -224,9 +222,7 @@ function Demo() {
       {/* One screen of two views: it is kept between them, with what was typed in it. */}
       {(view === 'notices' || view === 'window') && <Words view={view} />}
       {view === 'broken' && <Broken />}
-      {view === 'studio' && (
-        <Studio sound={sound} onSound={setSound} />
-      )}
+      {view === 'studio' && <Studio />}
     </AppWindow>
   );
 }
