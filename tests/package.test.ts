@@ -29,13 +29,13 @@ test('Sigrid, React and the API of Tauri are peers, and the Sigrid the package i
   assert.deepEqual(peerDependencies, { '@acaprino/sigrid': `>=${pin[1]}`, '@tauri-apps/api': '^2.0.0', react: '^19.0.0', 'react-dom': '^19.0.0' });
 });
 
-test('Node loads the root entry with no browser, and defineApp gives back what it is given, with the theme', () => {
+test('Node loads the root entry with no browser, and defineApp gives back what it is given, with the theme and every key of its storage', () => {
   const app = { id: 'demo', name: 'Demo', lang: 'en', accent: '#006398', storage: { scheme: 'demo.scheme', zoom: 'demo.zoom', sidebar: 'demo.sidebar' } };
   const { theme, ...rest } = defineApp(app);
-  assert.deepEqual(rest, app);
+  assert.deepEqual(rest, { ...app, storage: { ...app.storage, motion: 'demo.motion', sound: 'demo.sound' } });
   assert.equal(theme.id, 'demo');
 });
 
 test('what is read of Sigrid by the shell is not handed on: the root exports its own names only', async () => {
-  assert.deepEqual(Object.keys(await import('@acaprino/imago')).sort(), ['AppWindow', 'ScreenBoundary', 'defineApp', 'focusContent', 'startApp', 'useFocusKept', 'useGlass', 'useLook', 'useNotices', 'useNotify', 'useWindow']);
+  assert.deepEqual(Object.keys(await import('@acaprino/imago')).sort(), ['AppWindow', 'ScreenBoundary', 'defineApp', 'focusContent', 'startApp', 'useFocusKept', 'useGlass', 'useLook', 'useMotionChoice', 'useNotices', 'useNotify', 'useSoundChoice', 'useWindow']);
 });

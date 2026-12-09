@@ -1,5 +1,5 @@
 // UI Studio: executable showcase of the shell's live colour (`useLook`: the app's one colour and its colour of attention, the whole
-// theme made again by Sigrid's engine as it is chosen),
+// theme made again by Sigrid's engine as it is chosen), the person's choice of motion and sound (`useMotionChoice`, `useSoundChoice`),
 // controls, layouts and the semantic interaction bridge (`useCommand`, `useInteractionEvents`, `useInteractionCue`, R12 Z undo).
 // Zero classes, zero inline styles, zero stylesheets: every piece comes from `@acaprino/sigrid/*` and `@acaprino/imago`.
 import { useEffect, useRef, useState } from 'react';
@@ -104,15 +104,11 @@ import {
 import { ContentSplit, Panel, SplitPane } from '@acaprino/sigrid/layout';
 import {
   ColorMatch,
-  SoundChoice,
+  MotionChoice,
+  SoundSettings,
   useCommand,
 } from '@acaprino/sigrid/assemblies';
-import { useLook, useNotify } from '@acaprino/imago';
-
-export type StudioProps = {
-  sound: boolean;
-  onSound: (sound: boolean) => void;
-};
+import { useLook, useMotionChoice, useNotify, useSoundChoice } from '@acaprino/imago';
 
 const SUITE_APPS: readonly { id: string; label: string; color: string }[] = [
   // design-check-ignore-next-line color-value: Daodan suite accent preset
@@ -126,11 +122,6 @@ const SUITE_APPS: readonly { id: string; label: string; color: string }[] = [
   // design-check-ignore-next-line color-value: Mukade suite accent preset
   { id: 'mukade', label: 'Mukade', color: '#674698' },
 ];
-
-const SOUND_TEXT = {
-  label: 'Interaction sounds',
-  hint: 'Opt-in procedural Web Audio cues for commits, detents, undo and errors (silent under reduced motion).',
-};
 
 const COLOR_MATCH_TEXT = {
   color: 'Theme color',
@@ -164,9 +155,13 @@ const STUDIO_STEPS: readonly StepItem[] = [
 
 type StudioTab = 'look' | 'controls' | 'layouts' | 'events';
 
-function LookTab({ sound, onSound }: StudioProps) {
+function LookTab() {
   // The app's colour as the shell draws it now: a choice here changes it at once, in the whole window, through the shell.
   const look = useLook();
+  // How the app moves and sounds: the person's choices, which the shell keeps and puts on the whole window. The words of
+  // the two settings are Sigrid's, in the app's language.
+  const [motion, changeMotion] = useMotionChoice();
+  const [sound, changeSound] = useSoundChoice();
   return (
     <Column gap="xl" width="page">
       <Split>
@@ -193,7 +188,13 @@ function LookTab({ sound, onSound }: StudioProps) {
 
       <Separator />
 
-      <SoundChoice enabled={sound} onEnabled={onSound} text={SOUND_TEXT} />
+      <Section title="Motion" level={3} icon={<Icon name="play" />}>
+        <MotionChoice value={motion} onChange={changeMotion} />
+      </Section>
+
+      <Section title="Sound" level={3} icon={<Icon name="notifications" />}>
+        <SoundSettings value={sound} onChange={changeSound} />
+      </Section>
     </Column>
   );
 }
@@ -604,6 +605,11 @@ function EventsTab() {
   const [stream, setStream] = useState<readonly { id: number; event: InteractionEvent }[]>([]);
   const [tagValue, setTagValue] = useState('');
   const [tagError, setTagError] = useState<string | undefined>(undefined);
+  // An undo that fails once: the shell says so in the place of its notice, with a button that tries it again. The undo that
+  // was offered reads the choice as it is when it runs, so the second try goes through.
+  const [undoFails, setUndoFails] = useState(false);
+  const failsNow = useRef(false);
+  failsNow.current = undoFails;
 
   useInteractionCue('studio-archive', () => {
     setCueHits((n) => n + 1);
@@ -625,7 +631,14 @@ function EventsTab() {
     undo: nextSample
       ? {
           label: `Archived «${nextSample}»`,
-          run: () => setSamples((now) => (now.includes(nextSample) ? now : [nextSample, ...now])),
+          run: () => {
+            if (failsNow.current) {
+              failsNow.current = false;
+              setUndoFails(false);
+              throw new Error('Simulated undo failure');
+            }
+            setSamples((now) => (now.includes(nextSample) ? now : [nextSample, ...now]));
+          },
         }
       : undefined,
     run: () => {
@@ -708,6 +721,8 @@ function EventsTab() {
         </Cluster>
       </Split>
 
+      <Checkbox checked={undoFails} onCheckedChange={(next) => setUndoFails(next === true)} label="Fail the next undo of an archived sample once" />
+
       <Section title="Pending samples" level={3} end={<Count value={samples.length} rolling reserve label="samples" />}>
         {samples.length === 0 ? (
           <Note tone="success" title="All samples archived">Press Z or click Undo in the notice to restore them in reverse order.</Note>
@@ -769,7 +784,7 @@ function EventsTab() {
   );
 }
 
-export function Studio(props: StudioProps) {
+export function Studio() {
   const [tab, setTab] = useState<StudioTab>('look');
   return (
     <Panel title="UI Studio" subtitle="Live color engine, controls, layouts and interaction bridge">
@@ -782,7 +797,7 @@ export function Studio(props: StudioProps) {
             <TabsTrigger value="events">Events</TabsTrigger>
           </TabsList>
           <TabsContent value="look">
-            <LookTab {...props} />
+            <LookTab />
           </TabsContent>
           <TabsContent value="controls">
             <ControlsTab />

@@ -1,6 +1,7 @@
 // node tests/demo.mjs, after `npm run build` (it opens what `npm run demo:web` built, examples/demo/dist).
 // The demo app in a browser, and in a window that only pretends to be Tauri's. At each width where the frame changes and in
-// both schemes nothing overflows, the views are where the width puts them and the shared controls keep their places; then
+// both schemes nothing overflows, the views are where the width puts them, the shared controls keep their places and Sigrid's
+// audit of the page as drawn (`auditPage`: sizes, spaces, corners, contrast, targets) finds nothing; then
 // the keys, the palette, the focus, the notices, a screen of two views, a screen that fails, and what the window is told. Photographs of the page
 // go to examples/demo/shots.
 import assert from 'node:assert/strict';
@@ -9,6 +10,7 @@ import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_MOTION_SETTINGS, motionVariables } from '@acaprino/sigrid';
+import { auditPage } from '@acaprino/sigrid/page-audit';
 import { chromium } from 'playwright';
 import { SHELL_MOTION } from '../lib/preset.js';
 
@@ -21,7 +23,9 @@ const policy = JSON.parse(readFileSync(join(root, 'examples/demo/src-tauri/tauri
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
 const WIDTHS = [340, 390, 500, 620, 860, 1000, 1440];
 const SHOTS = [340, 390, 620, 860, 1440];
-const VIEWS = ['items', 'new', 'notices', 'failure', 'window'];
+const VIEWS = { items: 'Items', new: 'New item', notices: 'Notices', failure: 'Failure', window: 'Window' };
+const TABS = ['items', 'notices'];
+const NAVIGATION = '[data-slot="toolbar-tabs"], [data-slot="bottom-tabs"]';
 
 const server = createServer((request, response) => {
   const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
@@ -76,7 +80,7 @@ const browser = await chromium.launch({ args: ['--disable-lcd-text'] });
 const failures = [];
 
 /** Opens the page in a context of its own, with `scheme` as the choice kept, and runs `look` on it; an error of the page fails it. */
-async function onPage(name, { width = 1440, scheme, system = 'light', own = false, kept, glass, refused, reduced = false, touch = false, mobile = false, expected } = {}, look) {
+async function onPage(name, { width = 1440, scheme, system = 'light', own = false, kept, glass, refused, reduced = false, touch = false, mobile = false, expected, query = '' } = {}, look) {
   const context = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: system, reducedMotion: reduced ? 'reduce' : 'no-preference', hasTouch: touch, isMobile: mobile });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -89,7 +93,7 @@ async function onPage(name, { width = 1440, scheme, system = 'light', own = fals
   if (scheme) await page.addInitScript((value) => { if (!localStorage.getItem('imago.scheme')) localStorage.setItem('imago.scheme', value); }, scheme);
   if (own) await page.addInitScript(fakeWindow, { kept, glass, refused });
   const load = async () => {
-    await page.goto(url);
+    await page.goto(url + query);
     await page.waitForSelector('[data-slot="app-shell"]');
   };
   try {
@@ -141,12 +145,33 @@ const overflow = (page) => still(page).then(() => page.evaluate(() => {
   return out;
 }));
 
+/**
+ * What Sigrid's audit finds on the page as it is drawn now, but for the shortfalls of Sigrid's own parts (`known`), which are
+ * not an app's to mend: a size or a weight of text off the scale, a space off the grid, a corner, a colour or a size written
+ * by hand, text under its contrast, and with a finger (`touch`: a view that emulates one) a target that is too small.
+ */
+const AUDIT_IGNORE = [{ selector: '[data-slot="hover-highlight"]', rule: 'inline-style', reason: 'the pill Sigrid moves under the pointer: its corner is written by the movement, not by the app' }];
+const audit = (page, touch = false) => still(page).then(() => page.evaluate(auditPage, { touch, ignore: AUDIT_IGNORE }))
+  .then(({ findings }) => findings.filter(({ known }) => !known).map(({ rule, where, text, message }) => `${rule} at ${where} «${text}»: ${message}`));
+
 const scheme = (page) => page.evaluate(() => document.documentElement.dataset.scheme);
-const tab = (page, view) => page.locator('[data-slot="toolbar-tab"]').nth(VIEWS.indexOf(view));
+const tab = (page, view) => page.locator(NAVIGATION).getByRole('button', { name: VIEWS[view], exact: true });
 const open = async (page, view) => {
-  await tab(page, view).click();
-  await page.locator(`[data-slot="toolbar-tab"][aria-current="page"]`).waitFor();
-  assert.equal(await tab(page, view).getAttribute('aria-current'), 'page', view);
+  const content = page.getByRole('main', { name: VIEWS[view], exact: true });
+  if (TABS.includes(view)) {
+    await tab(page, view).click();
+    assert.equal(await tab(page, view).getAttribute('aria-current'), 'page', view);
+  } else if (!(await content.isVisible())) {
+    const create = page.getByRole('button', { name: VIEWS.new, exact: true });
+    if (view === 'new' && await create.isVisible()) {
+      await create.click();
+    } else {
+      const command = view === 'new' ? VIEWS.new : `Go to ${VIEWS[view]}`;
+      await palette(page, command);
+      await page.getByRole('option').filter({ hasText: command }).click();
+    }
+  }
+  await content.waitFor();
 };
 const shot = async (page, name) => { await still(page); await page.screenshot({ path: join(shots, `${name}.png`) }); };
 const palette = async (page, text) => {
@@ -177,7 +202,7 @@ const places = async (page) => {
   };
   return {
     brand: await box(page.locator('[data-slot="toolbar-brand"]')),
-    views: await box(page.locator('[data-slot="toolbar-tabs"]')),
+    views: await box(page.locator(NAVIGATION)),
     commands: await box(page.locator('[data-slot="title-bar"]').getByRole('button', { name: /^Commands/ })),
   };
 };
@@ -185,10 +210,10 @@ const places = async (page) => {
 const FORM = (width, own) => (width >= 860 ? 'title-bar' : width < 620 && !own ? 'app-shell-bottom' : 'app-shell-tabs');
 
 /** Every view at one width: no overflow, the views in their one place, the shared controls where they were; a photograph of each. */
-async function everyView(page, name, width, own) {
+async function everyView(page, name, width, own, touch = false) {
   const photographed = SHOTS.includes(width);
   const first = [];
-  for (const view of VIEWS) {
+  for (const view of Object.keys(VIEWS)) {
     await open(page, view);
     if (view === 'items' && width >= 1000) {
       await page.getByRole('button', { name: /^Model cache/ }).click();
@@ -199,8 +224,12 @@ async function everyView(page, name, width, own) {
     }
     if (photographed) await shot(page, `${name}-${view}`);
     assert.deepEqual(await overflow(page), [], `${view}: overflow`);
-    assert.equal(await page.locator('[data-slot="toolbar-tabs"]').count(), 1, 'the views are drawn once');
-    assert.equal(await page.locator(`[data-slot="${FORM(width, own)}"] [data-slot="toolbar-tabs"]`).count(), 1, `the views are in ${FORM(width, own)}`);
+    assert.deepEqual(await audit(page, touch), [], `${view}: the page as drawn`);
+    const form = FORM(width, own);
+    const navigation = page.locator(`[data-slot="${form}"]`).locator(NAVIGATION);
+    assert.equal(await page.locator(NAVIGATION).count(), 1, 'the views are drawn once');
+    assert.equal(await navigation.getAttribute('data-slot'), form === 'app-shell-bottom' ? 'bottom-tabs' : 'toolbar-tabs');
+    assert.deepEqual(await navigation.getByRole('button').allTextContents(), TABS.map((id) => VIEWS[id]));
     const now = await places(page);
     if (!first.length) {
       first.push(now);
@@ -227,7 +256,7 @@ try {
       // The system says the other scheme: what is drawn is the choice.
       const mobile = width === 390;
       await onPage(`${chosen} at ${width}`, { width, scheme: chosen, system: chosen === 'dark' ? 'light' : 'dark', touch: mobile, mobile, expected: 'items.json' }, async (page) => {
-        await everyView(page, `${chosen}-${width}`, width, false);
+        await everyView(page, `${chosen}-${width}`, width, false, mobile);
         assert.equal(await scheme(page), chosen);
       });
     }
@@ -239,7 +268,7 @@ try {
     }
   }
 
-  await onPage('the look: dark until the person chooses, boxed keys, strong borders, bold tabs, a tall strip, the font of the system, compact', { system: 'light' }, async (page) => {
+  await onPage('the look: dark until the person chooses, boxed keys, bold tabs, a tall strip, the font of the system, compact', { system: 'light' }, async (page) => {
     assert.equal(await scheme(page), 'dark');
     const look = await page.evaluate(() => {
       const root_ = document.documentElement;
@@ -257,16 +286,16 @@ try {
         control: style.getPropertyValue('--density-control-md'), radius: [style.getPropertyValue('--radius-md'), style.getPropertyValue('--radius-lg')],
       };
     });
-    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: undefined, density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500', '500', '500', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], control: '32px', radius: ['6px', '10px'] });
+    assert.deepEqual(look, { lang: 'en', keys: 'boxed', controls: undefined, density: 'compact', tabs: 'bold', font: ['system', '"Segoe UI Variable Text"'], loaded: [], weights: ['700', '500'], strip: [40, '14px'], segment: ['6px', '4px'], bar: 46, head: ['600', true, true], control: '32px', radius: ['6px', '10px'] });
   });
 
   await onPage('the palette: the views and the look, and the choice is kept', { system: 'dark' }, async (page) => {
     await palette(page, '');
     const options = await page.getByRole('option').allTextContents();
     const at = (word) => options.findIndex((option) => option.includes(word));
-    for (const word of ['Check all items', 'Search in this view', 'Go to Items', 'Go to Failure', 'Light theme', 'System theme']) assert.notEqual(at(word), -1, `${word} is not in ${options.join(' | ')}`);
+    for (const word of ['Check all items', 'Search in this view', 'Go to Items', 'Go to Notices', 'New item', 'Go to Failure', 'Go to Window', 'Light theme', 'System theme']) assert.notEqual(at(word), -1, `${word} is not in ${options.join(' | ')}`);
     assert.equal(at('Glass'), -1, 'a browser has no glass');
-    assert.ok(at('Go to Items') < at('Go to New item') && at('Go to Failure') < at('Light theme'), options.join(' | '));
+    assert.ok(at('Go to Items') < at('Go to Notices'), options.join(' | '));
     await shot(page, 'palette');
     await page.keyboard.type('light theme');
     await page.keyboard.press('Enter');
@@ -309,6 +338,41 @@ try {
     await page.locator('[data-slot="app-shell-bottom"]').waitFor();
     const [under, over] = [await box(filter), await box(page.getByRole('searchbox'))];
     assert.ok(under.y >= over.y + over.height && over.width > 250, 'the filter is not under the search');
+  });
+
+  await onPage('filters can be cleared from empty results, and a new item is visible after saving', { width: 390, mobile: true, touch: true }, async (page) => {
+    const search = page.getByRole('searchbox');
+    const filter = page.getByRole('group', { name: 'Which items' });
+    await filter.getByRole('button', { name: 'Caution' }).click();
+    await search.fill('no matching cache');
+    await page.getByText('No matching items', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await page.getByText('6 results', { exact: true }).waitFor();
+    assert.equal(await search.inputValue(), '');
+    assert.ok(await search.evaluate((input) => input === document.activeElement));
+
+    await filter.getByRole('button', { name: 'Caution' }).click();
+    await search.fill('Package');
+    await page.getByText('1 result', { exact: true }).waitFor();
+    await open(page, 'new');
+    await page.getByRole('textbox', { name: 'Name' }).fill('New cache');
+    await page.getByRole('button', { name: 'Add the item' }).click();
+    await page.getByRole('button', { name: /^New cache/ }).waitFor();
+    await page.getByText('7 results', { exact: true }).waitFor();
+    assert.equal(await search.inputValue(), '');
+
+    await filter.getByRole('button', { name: 'Open' }).click();
+    await search.fill('New');
+    await page.getByText('1 result', { exact: true }).waitFor();
+    await open(page, 'new');
+    await page.locator('[data-toasts]').getByText('«New cache» is in the list.', { exact: true }).waitFor();
+    await shot(page, 'mobile-new-item-with-undo');
+    await page.getByRole('textbox', { name: 'Name' }).fill('New workspace');
+    await page.getByRole('button', { name: 'Add the item' }).click();
+    await page.getByRole('button', { name: /^New workspace/ }).waitFor();
+    await page.getByText('2 results', { exact: true }).waitFor();
+    assert.equal(await search.inputValue(), 'New');
+    assert.equal(await filter.getByRole('button', { name: 'Open' }).getAttribute('aria-pressed'), 'true');
   });
 
   await onPage('F6 goes round the regions, and Tab goes through them in the order they are read', {}, async (page) => {
@@ -601,14 +665,17 @@ try {
     await page.getByText('Daily check complete for 1 item.').waitFor();
     await row('Daily item').click();
     await page.getByText('Every day', { exact: true }).waitFor();
-    await page.locator('[data-slot="inspector-footer"]').getByRole('button', { name: 'Close', exact: true }).click();
+    const inspector = page.locator('[data-inspector-form="drawer"]');
+    await inspector.locator('[data-slot="inspector-header"]').getByRole('heading', { name: 'Daily item', exact: true }).waitFor();
+    assert.deepEqual(await inspector.locator('[data-slot="inspector-footer"]').getByRole('button').allTextContents(), ['Check']);
+    await inspector.getByRole('button', { name: 'Close', exact: true }).click();
     await row('On demand item').click();
     await page.getByText('On demand', { exact: true }).waitFor();
   });
 
   await onPage('a view opened after a screen that failed is drawn, and the failed one fails again', { expected: 'items.json' }, async (page) => {
     const failed = page.getByText('This screen could not be shown');
-    for (const [view, part] of [['window', page.getByRole('textbox', { name: 'Words' })], ['items', page.getByRole('list', { name: 'Items' })]]) {
+    for (const [view, part] of [['notices', page.getByRole('textbox', { name: 'Words' })], ['items', page.getByRole('list', { name: 'Items' })]]) {
       await open(page, 'failure');
       await failed.waitFor();
       await page.getByRole('button', { name: 'Try again' }).focus();
@@ -665,7 +732,7 @@ try {
   for (const chosen of ['dark', 'light']) {
     for (const width of [1440, 860, 700]) {
       await onPage(`the line of the chosen view is clear of the sheet, ${chosen} at ${width}`, { width, scheme: chosen }, async (page) => {
-        for (const view of VIEWS.slice(0, 3)) {
+        for (const view of TABS) {
           await open(page, view);
           await still(page);
           const clear = await page.evaluate(() => {
@@ -708,10 +775,44 @@ try {
     assert.ok(scripts.some((script) => MOTION.test(script)), `nothing of the motion was loaded: ${scripts.join(' ')}`);
   });
 
+  await onPage('how the app moves is the person\'s choice: the suite\'s until they choose, a command of the palette, and kept', {}, async (page) => {
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('imago-demo.motion')));
+    const moving = () => page.evaluate(() => document.documentElement.hasAttribute('data-motion'));
+    const option = (name) => page.getByRole('option').filter({ hasText: name });
+    // Nobody chose yet: the suite's motion is what is kept, and what is on the page.
+    assert.deepEqual(await kept(), JSON.parse(JSON.stringify(SHELL_MOTION)));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-motion'));
+    await palette(page, 'motion');
+    assert.deepEqual(await page.getByRole('option').allTextContents(), ['No motion', 'Rich motion', 'Calm motion', 'Minimal motion']);
+    assert.equal(await optionDescription(option('Calm motion')), 'Checked');
+    await option('No motion').click();
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-motion'));
+    assert.equal((await kept()).enabled, false);
+    await open(page, 'notices');
+    assert.equal(await movements(page), 0, 'a view that opens with no motion');
+    // The next start is as the person left it, from its first frame.
+    await page.reload();
+    await page.waitForSelector('[data-slot="app-shell"]');
+    assert.equal(await moving(), false);
+    await palette(page, 'motion');
+    assert.equal(await optionDescription(option('No motion')), 'Checked');
+    await option('Minimal motion').click();
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-motion'));
+    assert.deepEqual([(await kept()).enabled, (await kept()).settings.preset], [true, 'quiet']);
+    // The same choice in the app's settings, with Sigrid's own control of it.
+    await page.keyboard.press('Control+Shift+U');
+    const animations = page.getByRole('switch', { name: 'Animations' });
+    assert.equal(await animations.isChecked(), true);
+    await animations.focus();
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-motion'));
+    assert.equal((await kept()).enabled, false);
+  });
+
   await onPage('a person who asked for less motion sees none', { reduced: true }, async (page, scripts) => {
     const moving = [];
     const look = async (what) => { if (await movements(page)) moving.push(what); };
-    for (const view of VIEWS.slice(0, 3)) {
+    for (const view of TABS) {
       await open(page, view);
       await look(view);
     }
@@ -739,8 +840,8 @@ try {
     await engine.send('Animation.enable');
     await engine.send('Animation.setPlaybackRate', { playbackRate: 0.001 });
     page.setDefaultTimeout(1500);
-    await open(page, 'new');
-    await page.getByRole('textbox', { name: 'Name' }).waitFor();
+    await open(page, 'notices');
+    await page.getByRole('textbox', { name: 'Words' }).waitFor();
     assert.ok(await movements(page) > 0, 'nothing moves: the test shows nothing');
     await palette(page, 'go to items');
     await page.keyboard.press('Enter');
@@ -756,7 +857,7 @@ try {
 
   const TAURI = /\/(?:core|event|window|webview)-[\w-]+\.js$/;
   await onPage('in a browser there are no window buttons, and nothing of Tauri is loaded', {}, async (page, scripts) => {
-    for (const view of VIEWS.slice(0, 3)) await open(page, view);
+    for (const view of TABS) await open(page, view);
     assert.equal(await page.locator('[data-slot="window-controls"]').count(), 0);
     await open(page, 'window');
     assert.equal(await page.getByRole('switch', { name: 'Glass' }).count(), 0, 'a browser has no glass to set');
@@ -1041,6 +1142,7 @@ try {
           await still(page);
           if (width === 1440) await shot(page, `studio-${tabName.toLowerCase()}-${chosen}`);
           assert.deepEqual(await overflow(page), [], `studio ${tabName} at ${width}, ${chosen}: overflow`);
+          assert.deepEqual(await audit(page), [], `studio ${tabName} at ${width}, ${chosen}: the page as drawn`);
         }
       });
     }
@@ -1077,12 +1179,16 @@ try {
     await automatic.click();
     assert.equal(await automatic.getAttribute('aria-checked'), 'true');
 
-    // Opt-in procedural interaction sounds (`SoundChoice` + `InteractionSound`): toggles cleanly with keyboard Space and survives visual look reset.
+    // Opt-in interaction sounds, the shell's (`useSoundChoice` into Sigrid's `SoundSettings`): off until the person turns them on,
+    // kept under the app's key, toggled cleanly with keyboard Space, and untouched by a reset of the visual look.
+    const soundKept = () => page.evaluate(() => JSON.parse(localStorage.getItem('imago-demo.sound') ?? 'null'));
     const soundSwitch = page.getByRole('switch', { name: 'Interaction sounds' });
     assert.equal(await soundSwitch.isChecked(), false);
+    assert.equal(await soundKept(), null, 'a choice nobody made is not kept as one');
     await soundSwitch.focus();
     await page.keyboard.press('Space');
     assert.equal(await soundSwitch.isChecked(), true);
+    assert.equal((await soundKept()).enabled, true);
 
     await back.click();
     await page.waitForFunction((want) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() === want && document.documentElement.dataset.density === 'compact', before);
@@ -1090,6 +1196,7 @@ try {
     await soundSwitch.focus();
     await page.keyboard.press('Space');
     assert.equal(await soundSwitch.isChecked(), false);
+    assert.equal((await soundKept()).enabled, false);
 
     // Interaction bridge + automatic shell Undo + Z key (R12) + distant cue + zero orphans.
     await page.getByRole('tab', { name: 'Events' }).click();
@@ -1105,6 +1212,21 @@ try {
     assert.equal(await page.getByRole('list', { name: 'Studio samples' }).getByRole('listitem').count(), 3);
     const traceAfterUndo = await page.evaluate(() => window.__sigridInteractions?.events().map((e) => `${e.kind}:${e.source}:${e.commandId ?? ''}`) ?? []);
     assert.ok(traceAfterUndo.includes('undo:keyboard:studio.archive'), traceAfterUndo.join(', '));
+
+    // An undo that fails says so in the place of its notice, as an error that stays, and its button tries it again.
+    // A checkbox's own input is hidden: the person presses its label.
+    await page.getByText('Fail the next undo of an archived sample once', { exact: true }).click();
+    assert.equal(await page.getByRole('checkbox', { name: 'Fail the next undo of an archived sample once' }).isChecked(), true);
+    await page.getByRole('button', { name: 'Archive sample' }).click();
+    await page.getByText('Archived «Release checklist»', { exact: true }).waitFor();
+    await page.keyboard.press('z');
+    await page.getByText('Could not undo: Archived «Release checklist»', { exact: true }).waitFor();
+    // The notice that offered the undo gives way to the failure.
+    await page.getByText('Archived «Release checklist»', { exact: true }).waitFor({ state: 'hidden' });
+    assert.equal(await page.getByRole('list', { name: 'Studio samples' }).getByRole('listitem').count(), 2, 'nothing was taken back');
+    await page.getByRole('button', { name: /^Retry undo/ }).click();
+    await page.getByText('Could not undo: Archived «Release checklist»', { exact: true }).waitFor({ state: 'hidden' });
+    assert.equal(await page.getByRole('list', { name: 'Studio samples' }).getByRole('listitem').count(), 3);
 
     // Hold-to-confirm destructive button (`Button hold`): plain click is ignored, 500ms hold commits + offers Z undo.
     const clearBtn = page.getByRole('button', { name: 'Hold to clear' });
@@ -1151,6 +1273,23 @@ try {
       commitsBeforeValidate,
       'duplicate tag rejection must not emit a commit event',
     );
+  });
+
+  await onPage('an app in Italian: the shell and Sigrid\'s parts speak it by themselves, with its dates and numbers', { query: '?it' }, async (page) => {
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'it');
+    const bar = page.locator('[data-slot="title-bar"]');
+    // The shell's words, and Sigrid's.
+    await bar.getByRole('button', { name: 'Passa al tema chiaro' }).waitFor();
+    await bar.getByRole('button', { name: /^Comandi/ }).waitFor();
+    await palette(page, 'tema');
+    assert.deepEqual(await page.getByRole('option').allTextContents(), ['Tema chiaro', 'Tema scuro', 'Tema di sistema']);
+    await page.keyboard.press('Escape');
+    await palette(page, 'movimento');
+    assert.deepEqual(await page.getByRole('option').allTextContents(), ['Nessun movimento', 'Movimento ricco', 'Movimento calmo', 'Movimento minimo']);
+    await page.keyboard.press('Escape');
+    // The key of the search, where the view has one, is named in the foot in the app's language.
+    assert.match(await page.locator('[data-slot="key-hints"]').textContent(), /Cerca in questa vista.*Regione successiva/);
+    await shot(page, 'italian');
   });
 
   // For the eye: the top of Xiox, as Imago drew it on 2026-11-20 (tests/xiox), over the top of the demo, at twice its size.

@@ -1,15 +1,14 @@
 // What the parts of the shell share, for the whole page: the app, its words, the one stack of notices and the window.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDesktopGuard, useWords, type ThemeDef } from '@acaprino/sigrid';
-import { useCommand, useInteractionUndo, useSchemeCommands, type SchemeCommandsOptions } from '@acaprino/sigrid/assemblies';
+import { useCommand, useInteractionUndo, useKeptMotion, useKeptSound, useMotionCommands, useSchemeCommands, type KeptMotion, type KeptSound, type SchemeCommandsOptions } from '@acaprino/sigrid/assemblies';
 import { Toasts, type ToastItem } from '@acaprino/sigrid/components';
 import { Icon, Text } from '@acaprino/sigrid/primitives';
 import { readHost, tauriApi, useZoom, type TauriErrorHandler } from '@acaprino/sigrid/tauri';
 import type { App } from './app.js';
-import { shellTheme } from './preset.js';
+import { motionOf, shellTheme, SHELL_TONE } from './preset.js';
 import { useFocusFollowed } from './focus.js';
-import { SHELL_TONE } from './preset.js';
-import { SHELL_WORDS, type ShellWords } from './words.js';
+import { shellWords, type ShellWords } from './words.js';
 
 /**
  * Says something in a notice. `options` are those of Sigrid's notice: `kind: 'error'` stays until it is closed, `undo` and
@@ -126,6 +125,20 @@ export const useGlass = (): Glass => useShell().glass;
 /** The app's colour as it is drawn now, and how to change it live: the whole theme follows. */
 export const useLook = (): Look => useShell().look;
 
+/**
+ * How the app moves, the person's choice, and how to change it: for the app's settings, handed to Sigrid's `MotionChoice`
+ * as its `value` and `onChange`. The palette has the same choice as commands, and it is kept between starts.
+ */
+export type MotionKept = readonly [kept: KeptMotion, change: (next: Partial<KeptMotion>) => void];
+export const useMotionChoice = (): MotionKept => useKeptMotion(motionOf(useShell().app));
+
+/**
+ * How the app sounds, the person's choice, and how to change it: for the app's settings, handed to Sigrid's `SoundSettings`
+ * as its `value` and `onChange`. The shell plays the sounds, once for the window: off until the person turns them on, and kept.
+ */
+export type SoundKept = readonly [kept: KeptSound, change: (next: Partial<KeptSound>) => void];
+export const useSoundChoice = (): SoundKept => useKeptSound(useShell().app.storage.sound);
+
 // The theme of an app as glass, or as clear for a secondary window: one object for each app and material, so that the theme is put
 // again only when the material changes.
 const materials = { glass: new WeakMap<ThemeDef, ThemeDef>(), clear: new WeakMap<ThemeDef, ThemeDef>() };
@@ -207,7 +220,7 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
   // `own`: the window the plugin serves. A secondary window is in a window of its own and is not that one.
   const inWindow = useMemo(() => readHost().ownWindow, []);
   const own = inWindow && !secondary;
-  const words = useMemo(() => ({ ...SHELL_WORDS, ...app.words?.shell }), [app]);
+  const words = useMemo(() => ({ ...shellWords(app.lang), ...app.words?.shell }), [app]);
   const [glass, setGlass] = useState(own && kept.glass === true);
   const [scheme, setScheme] = useState<'light' | 'dark'>(() => (document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'));
   const [items, setItems] = useState<Notice[]>([]);
@@ -345,7 +358,8 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
       {/* What is kept and does not float is heard. */}
       {app.keepNotices ? <Text as="div" srOnly role="status">{said[0] ? <Text key={said[0].id}>{said[0].text}</Text> : null}</Text> : null}
       {/* After the app, so that its commands come after the app's in the palette. */}
-      {secondary ? null : <UndoBridge notify={notify} dismiss={dismissSaid} />}
+      {secondary ? null : <UndoBridge notify={notify} dismiss={dismissSaid} words={words} />}
+      {secondary ? null : <MotionCommands app={app} />}
       <LookApplied app={app} theme={theme} own={own} secondary={secondary} untold={kept.untold} glass={glass} drawn={setScheme} />
       {own ? <GlassCommand /> : null}
       {own ? <GlassTold glass={glass} /> : null}
@@ -356,13 +370,21 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
 
 /**
  * Connects undoable commits on Sigrid's interaction bridge to the shell's notices and the Z shortcut (R12): apps declare
- * `undo` on `useCommand` and never wire notices or the Z key by hand.
+ * `undo` on `useCommand` and never wire notices or the Z key by hand. An undo that fails says so in the place of its
+ * notice, as an error that stays, with a button that tries it again: Sigrid keeps the entry for it.
  */
-function UndoBridge({ notify, dismiss }: { notify: Notify; dismiss: (said: string) => void }) {
+function UndoBridge({ notify, dismiss, words }: { notify: Notify; dismiss: (said: string) => void; words: ShellWords }) {
   useInteractionUndo({
     onOffer: (entry) => notify(entry.label, { id: entry.id, undo: { hint: entry.hint, onClick: entry.undo } }),
     onConsumed: (entry) => dismiss(entry.id),
+    onFailed: (entry) => notify(words.undoFailed(entry.label), { id: entry.id, kind: 'error', undo: { label: words.retryUndo, onClick: entry.undo } }),
   });
+  return null;
+}
+
+/** No motion and Sigrid's presets of it as commands of the palette, the one in use checked: the same in every app, and kept. */
+function MotionCommands({ app }: { app: App }) {
+  useMotionCommands(motionOf(app));
   return null;
 }
 

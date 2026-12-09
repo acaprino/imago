@@ -3,6 +3,28 @@
 One section per release, newest first: `## <version>` and what changed for whoever uses the app. The section of the
 version the files hold is the release's notes on GitHub; the pull request into main is refused without it.
 
+## 0.0.5
+
+The shell takes more of Sigrid 0.0.25, so an app writes less of its own.
+
+- **Language.** An app in English or Italian translates nothing: `lang` of `defineApp` chooses Sigrid's own words and the
+  shell's, with the dates and numbers of that language. `words.sigrid` and `words.shell` stay, for a word the app says its
+  own way. An app that passed a whole Italian translation of Sigrid in `words.sigrid` can delete it.
+- **Motion is the person's choice.** The suite's motion (Calm, Fluent, at 90%) is where it starts; «No motion» and Sigrid's
+  presets are commands of the palette in every app, and the choice is kept between starts. `useMotionChoice` gives the
+  choice to an app's settings, for Sigrid's `MotionChoice`.
+- **Sound is the shell's.** The shell plays Sigrid's interaction sounds once for the window, off until the person turns
+  them on, and kept. `useSoundChoice` gives the choice to an app's settings, for Sigrid's `SoundSettings`. An app that
+  mounted `InteractionSound` itself removes it: `imago-check` now reports it, with `useKeptSound`, `useKeptMotion`,
+  `applyKeptMotion` and `useMotionCommands` (rule `shell-import`).
+- `storage` of `defineApp` takes two optional keys, `motion` and `sound`; left out, they are the app's id with `.motion` and
+  `.sound`.
+- An undo that fails says so in the place of its notice, as an error that stays, with a button that tries it again
+  (`undoFailed` and `retryUndo` of `ShellWords`).
+- The width the person drags the sidebar to is kept, under `storage.sidebar` with `.width`.
+- The documents name `sigrid-audit`, Sigrid's unified audit, as the check of an app's sources beside `imago-check`, and
+  `auditPage` for a screen as drawn.
+
 ## 0.0.4
 
 - Require Sigrid 0.0.25 or later. This brings Sigrid's updated Dreamdiver icon set and 16 new semantic icons to suite apps.

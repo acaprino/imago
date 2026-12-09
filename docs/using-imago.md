@@ -78,7 +78,8 @@ startApp(MURO, document.getElementById('app')!, <Muro />)
 
 | Export | What it is |
 |---|---|
-| `defineApp` | The app: `AppDefinition` in, `App` out, which has the `theme` made from the one colour. `words` are the app's language: `words.sigrid` Sigrid's, `words.shell` the shell's (`ShellWords`: among them `glass`, the name of the command of glass, and `toLight` and `toDark`, the names of the switch of the title bar). It refuses an accent that is not `#rrggbb` |
+| `defineApp` | The app: `AppDefinition` in, `App` out, which has the `theme` made from the one colour and every key of its `storage`. `lang` is its language: where Sigrid speaks it (`en`, `it`) Sigrid's parts and the shell say their own words in it, with its dates and numbers, and the app translates none of them. `words` is for a word the app says its own way: `words.sigrid` in place of Sigrid's, `words.shell` in place of the shell's (`ShellWords`: among them `glass`, the name of the command of glass, `toLight` and `toDark`, the names of the switch of the title bar, and `undoFailed` and `retryUndo`, the notice of an undo that failed). It refuses an accent that is not `#rrggbb` |
+| `defineApp` `storage` | The keys of the browser's storage the person's choices are kept under: `scheme` (light, dark or the system's), `zoom`, `sidebar` (whether it is collapsed and, with `.width` after it, how wide the person dragged it), and optionally `motion` and `sound`, which are the app's id with `.motion` and `.sound` when left out |
 | `defineApp` `ownKeysIn` | An optional CSS selector for the places of the app that run their own keys and menu, `'.xterm, .cm-editor'` for a terminal and a code editor. In them the shell leaves alone the browser's keys it takes away in a window (Ctrl+R, F, D, N, P, U, H and the others of `useDesktopGuard`) and the keys of every command, the palette's Ctrl+K among them, so they reach the engine. It is handed to `useDesktopGuard` and to `CommandsProvider` of Sigrid. The app writes the selector of its engines and nothing wider: what it names has none of the shell's keys, and an empty one is refused |
 | `defineApp` `keepNotices` | Optional. What `useNotify` says is kept for `useNotices`, at most thirty, the newest first, while the page is open. A notice that asks for nothing does not float over the page, and a screen reader hears it; an error, and one with `undo` or `actions`, float as in any app. Without it every notice floats and none is kept |
 | `startApp` | Puts the look on the page and draws the app in a root, inside the shell. Returns how to take it away. Providers of the app go inside, round its own component. A fourth argument, `StartOptions`, is for a page that is not the app's window: `secondary` (section 4, «A second window») |
@@ -88,6 +89,8 @@ startApp(MURO, document.getElementById('app')!, <Muro />)
 | `useWindow` | `WindowHandle`: whether the app runs in a window of its own, its title, the progress on the taskbar, a call when it is shown again, a notice on the desktop (`tell`: a title, a text and what to do when it is pressed; said only with the window not in front, and it resolves to whether it is said), and the zoom: `zoom` (1 is 100%, from 0.5 to 2) and `setZoom` (a level in, to the nearest tenth; 1 is back to 100%; it resolves to whether the window took it) for the app's settings (a picker of the zoom). They are the zoom the shell already controls with the keys and the wheel, and the level is kept under `storage.zoom`: an app never starts a second `useZoom`, which would be a second controller. In a browser `zoom` is 1 and `setZoom` does nothing |
 | `useGlass` | `Glass`, `[on, set]`: whether the window is glass, and how to make it so or not, for the app's settings (a `SettingRow` with a `Switch`). The palette has the same choice as a command of the look. In a browser it is off and `set` does nothing: an app draws the setting only where `useWindow().own` is true |
 | `useLook` | `Look`: the app's colour as it is drawn now (`accent`, `spot`, `theme`), its `set` changes it while the app runs (an `accent`, a `spot`, or both) and its `reset` goes back to the app's own. The whole theme follows at once: Sigrid's engine makes it again from the one colour, in light and dark, with every contrast held. For a preview of colours or a page of the look; not kept between starts. |
+| `useMotionChoice` | `MotionKept`, `[kept, change]`: how the app moves, the person's choice, for the app's settings: `<MotionChoice value={kept} onChange={change} />` of `@acaprino/sigrid/assemblies`. It is the suite's motion (Calm, Fluent, at 90%) until the person chooses, the palette has the same choice as commands («No motion» and Sigrid's presets), and it is kept under `storage.motion`. The shell puts it on the whole window: an app starts no `useKeptMotion` of its own |
+| `useSoundChoice` | `SoundKept`, `[kept, change]`: how the app sounds, the person's choice, for the app's settings: `<SoundSettings value={kept} onChange={change} />` of `@acaprino/sigrid/assemblies`. Off until the person turns it on, kept under `storage.sound`. The shell plays the sounds of what a command or a control does, once for the window: an app mounts no `InteractionSound` and plays none by hand |
 | `ScreenBoundary` | What fails while it is drawn says so in its place. When its `of` (what it draws) changes, what failed is drawn again and what did not is kept. `AppWindow` has one round the screen, of the view; an app puts one round an inspector that may fail |
 | `useFocusKept` | When one of its arguments changes and what had the focus has gone, the content takes it. `AppWindow` does it for the view; an app with steps of its own passes the step |
 | `focusContent` | Gives the focus to the content: after a press whose own control goes away with what it did |
@@ -96,13 +99,14 @@ The commands of the app are Sigrid's `useCommand`, in any component, bound decla
 or `hold` for hold-to-confirm destruction; optionally augment `SigridCommands` and `SigridCues` for compile-time id checks).
 Because the shell mounts Sigrid's `CommandsProvider` (and its `InteractionProvider`) and wires `useInteractionUndo` once for
 the window, any command or action that declares `undo` automatically shows a notice with Undo and binds `Z` outside text
-fields and `ownKeysIn` (R12). Use `cue` with `Count` or `useInteractionCue` to notify distant counters or sections without
-prop drilling, mount `InteractionSound` (with `SoundChoice` in look settings) for opt-in Web Audio cues, use
+fields and `ownKeysIn` (R12); an undo that fails says so in the same place, with a button that tries it again. Use `cue`
+with `Count` or `useInteractionCue` to notify distant counters or sections without prop drilling, offer the opt-in sounds in
+the settings with `useSoundChoice` and `SoundSettings` (the shell plays them), use
 `useInteractionEvents` to observe semantic events (`start`, `commit`, `reject`, `undo`, `cue`, `detent`), and
 `useInteractionFeedback` from `@acaprino/sigrid/tauri` when forwarding opt-in feedback to a native command. `examples/demo/src`
 of the repository `acaprino/imago` is a whole app: views, a list with its details, a form, the notices, a job, a screen that
-fails, and an interactive UI Studio with live color, density and sound controls, Sigrid's controls and layouts, and a live
-event and undo stream.
+fails, and an interactive UI Studio with the live colour, the person's choice of motion and sound, Sigrid's controls and
+layouts, and a live event and undo stream. With `?it` after its address the shell and Sigrid's parts speak Italian.
 
 ## 4. The window
 
@@ -213,7 +217,7 @@ root of the app, or below the folder it is installed in):
 ```markdown
 Before UI work, read node_modules/@acaprino/imago/docs/design-file.md and the files it references.
 The frame is the shell's (AppWindow of @acaprino/imago). Lay out with Sigrid's parts: write no class, no style and no stylesheet.
-Run npx imago-check and npx sigrid-check before you say UI work is done.
+Run npx imago-check and npx sigrid-audit before you say UI work is done.
 ```
 
 and this into its `CLAUDE.md`:

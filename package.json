@@ -1,6 +1,6 @@
 {
   "name": "@acaprino/imago",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -18,7 +18,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts examples/demo/capture-rules.test.mjs",
     "icons": "node scripts/icons.mjs",
     "build": "npm run build:package && tsc --noEmit && npm run demo:web",
-    "check": "sigrid-check ts && sigrid-check examples/demo/src",
+    "check": "sigrid-audit ts && sigrid-audit examples/demo/src",
     "test:demo": "node tests/demo.mjs",
     "test:install": "node tests/install.mjs",
     "demo": "cd examples/demo/src-tauri && tauri dev",

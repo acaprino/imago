@@ -144,6 +144,12 @@ describe('shell-import', () => {
     assert.match(rules.shellImport(parseSource('src/a.tsx', names))[0].message, /AppWindow of @acaprino\/imago/);
   });
 
+  test('finds what keeps and plays the person\'s motion and sound, which the shell does once for the window', () => {
+    const names = "import { InteractionSound } from '@acaprino/sigrid';\nimport { applyKeptMotion, useKeptMotion, useKeptSound, useMotionCommands, MotionChoice, SoundSettings } from '@acaprino/sigrid/assemblies';\n";
+    assert.deepEqual(found(names), ['1 InteractionSound', '2 applyKeptMotion', '2 useKeptMotion', '2 useKeptSound', '2 useMotionCommands']);
+    assert.match(rules.shellImport(parseSource('src/a.tsx', names))[0].message, /useSoundChoice of @acaprino\/imago/);
+  });
+
   test('leaves the other parts, the types, and the same names of another module or of the app', () => {
     const fine = "import { Inspector, Panel, Sidebar, type AppShellProps } from '@acaprino/sigrid/layout';\nimport type { Toasts } from '@acaprino/sigrid/components';\nimport { Toasts as Own } from './toasts';\nimport { AppWindow } from '@acaprino/imago';\n// import { AppShell } from '@acaprino/sigrid/layout'\nconst TitleBar = () => null;\nconst b = <TitleBar />;\nimport * as layout from '@acaprino/sigrid/layout';\nconst c = <layout.Panel title=\"x\" />;\n";
     assert.deepEqual(found(fine), []);

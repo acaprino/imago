@@ -38,6 +38,9 @@ export function removedName(source, removed = REMOVED) {
 const SHELL = new Map([
   ['AppShell', 'AppWindow'], ['TitleBar', 'AppWindow'], ['WindowControls', 'AppWindow'], ['CommandPalette', 'AppWindow'],
   ['CommandsProvider', 'startApp'], ['InteractionProvider', 'startApp'], ['useInteractionUndo', 'startApp'], ['useSchemeCommands', 'startApp'], ['Toasts', 'useNotify'],
+  // How the app moves and sounds is the person's choice, kept and put on the window once: a second keeper would be a second controller.
+  ['applyKeptMotion', 'startApp'], ['useMotionCommands', 'startApp'], ['useKeptMotion', 'useMotionChoice'],
+  ['InteractionSound', 'useSoundChoice'], ['useKeptSound', 'useSoundChoice'],
 ]);
 
 /**
