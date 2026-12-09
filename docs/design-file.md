@@ -36,9 +36,10 @@ The app calls, each once: `defineApp`, `startApp`, `AppWindow`. Inside: `useNoti
 [using-imago.md](using-imago.md), section 3, has them.
 
 - An app does not write what the shell draws or wires once for the whole window: `AppShell`, `TitleBar`, `WindowControls`, `CommandPalette`, `CommandsProvider`,
-  `InteractionProvider`, `useInteractionUndo`, `Toasts`, `useSchemeCommands`, and what keeps and plays the person's motion and
-  sound (`applyKeptMotion`, `useKeptMotion`, `useMotionCommands`, `InteractionSound`, `useKeptSound`) are the shell's (rule
-  `shell-import`). It writes its own `Sidebar`, `Inspector`, `Panel` and commands (`useCommand`).
+  `InteractionProvider`, `useInteractionUndo`, `Toasts`, `useSchemeCommands`, what keeps and plays the person's motion and
+  sound (`applyKeptMotion`, `useKeptMotion`, `useMotionCommands`, `InteractionSound`, `useKeptSound`), and the native Tauri
+  host, Back and mobile haptics hooks (`useNativeHost`, `useBackNavigation`, `useHaptics`, `useTauriNative`, `TauriNative`) are
+  the shell's (rule `shell-import`). It writes its own `Sidebar`, `Inspector`, `Panel` and commands (`useCommand`).
 
 ## Principles and philosophy (for developers and coding agents)
 
@@ -67,10 +68,11 @@ consistent and visceral suite apps without inventing glue code or custom styles:
      Reserve `ConfirmDialog` for irreversible destruction only.
    - **Cross-component cues over prop drilling:** link an action to a distant `Count` (`cue` prop), badge or section with `cue`
      and `useInteractionCue` (coalesced within `CUE_COOLDOWN_MS`, 160 ms, so bulk updates stay calm) rather than effect chains.
-   - **Single root observer for feedback and sound:** the shell mounts Sigrid's `InteractionSound` once for the window, off
-     until the person turns it on; an app offers the choice in its settings with `useSoundChoice` and Sigrid's `SoundSettings`,
-     and plays no sound by hand. Subscribe once with `useInteractionEvents` for analytics or native feedback
-     (`useInteractionFeedback` from `@acaprino/sigrid/tauri`, opt-in and silent in a browser).
+   - **Single root observer for feedback, haptics and sound:** the shell mounts Sigrid's `InteractionSound`, `useNativeHost`,
+     Android `useBackNavigation` (overlay dismissal plus double-press root exit notice), mobile `useHaptics` and mobile
+     `set_system_bars` theme sync once for the window; an app offers the sound choice in its settings with `useSoundChoice` and
+     Sigrid's `SoundSettings`, and plays no sound or haptic by hand. Subscribe once with `useInteractionEvents` only for custom
+     analytics or extra native commands (`useInteractionFeedback` from `@acaprino/sigrid/tauri`).
 4. **Built to be verified by people and coding agents.** Never guess a component name or prop: read Sigrid's `agents/catalog.json`
    and run `npx imago-check` and `npx sigrid-audit` (Sigrid's unified audit: `sigrid-check`, the theme, the scale and the
    flows) before finishing UI work. For end-to-end verification, Playwright and coding agents can read the active bridge's

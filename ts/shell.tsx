@@ -1,10 +1,10 @@
 // What the parts of the shell share, for the whole page: the app, its words, the one stack of notices and the window.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useDesktopGuard, useWords, type ThemeDef } from '@acaprino/sigrid';
+import { useDesktopGuard, useInteractionEvents, useWords, type ThemeDef } from '@acaprino/sigrid';
 import { useCommand, useInteractionUndo, useKeptMotion, useKeptSound, useMotionCommands, useSchemeCommands, type KeptMotion, type KeptSound, type SchemeCommandsOptions } from '@acaprino/sigrid/assemblies';
 import { Toasts, type ToastItem } from '@acaprino/sigrid/components';
 import { Icon, Text } from '@acaprino/sigrid/primitives';
-import { readHost, tauriApi, useZoom, type TauriErrorHandler } from '@acaprino/sigrid/tauri';
+import { readHost, tauriApi, useBackNavigation, useHaptics, useNativeHost, useWindowTheme, useZoom, type TauriErrorHandler } from '@acaprino/sigrid/tauri';
 import type { App } from './app.js';
 import { motionOf, shellTheme, SHELL_TONE } from './preset.js';
 import { useFocusFollowed } from './focus.js';
@@ -157,6 +157,8 @@ const themeOf = (base: ThemeDef, glass: boolean, secondary: boolean): ThemeDef =
 export const lookOf = (app: App, glass = false, secondary = false, theme: ThemeDef = app.theme): SchemeCommandsOptions => ({ theme: themeOf(theme, glass, secondary), tone: SHELL_TONE, storageKey: app.storage.scheme });
 
 const PLUGIN = 'plugin:imago-shell|';
+const MOBILE_SYSTEM_BARS = 'set_system_bars';
+const EXIT_CONFIRM_MS = 2000;
 const READY_FALLBACK_MS = 250;
 const NOTICE_MS = 5000;
 /** How many notices are kept: a place to look back at, not a log. */
@@ -217,9 +219,13 @@ export interface Kept {
 
 /** The state of the shell around the app, with the notices drawn once. */
 export function ShellProvider({ app, kept, secondary = false, children }: { app: App; kept: Kept; secondary?: boolean; children: ReactNode }) {
-  // `own`: the window the plugin serves. A secondary window is in a window of its own and is not that one.
-  const inWindow = useMemo(() => readHost().ownWindow, []);
+  // Stamp `data-native-host`, `data-tauri` and `data-platform` on Tauri desktop and mobile so Sigrid locks document overscroll.
+  useNativeHost();
+  // `own`: the desktop window the plugin serves. A secondary window or a mobile Tauri shell is not that one.
+  const host = useMemo(() => readHost(), []);
+  const inWindow = host.ownWindow;
   const own = inWindow && !secondary;
+  const mobileNative = host.native && host.mobile && !secondary;
   const words = useMemo(() => ({ ...shellWords(app.lang), ...app.words?.shell }), [app]);
   const [glass, setGlass] = useState(own && kept.glass === true);
   const [scheme, setScheme] = useState<'light' | 'dark'>(() => (document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'));
@@ -359,8 +365,10 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
       {app.keepNotices ? <Text as="div" srOnly role="status">{said[0] ? <Text key={said[0].id}>{said[0].text}</Text> : null}</Text> : null}
       {/* After the app, so that its commands come after the app's in the palette. */}
       {secondary ? null : <UndoBridge notify={notify} dismiss={dismissSaid} words={words} />}
+      {secondary ? null : <HapticsBridge failed={failed} />}
+      {secondary ? null : <BackBridge notify={notify} words={words} failed={failed} />}
       {secondary ? null : <MotionCommands app={app} />}
-      <LookApplied app={app} theme={theme} own={own} secondary={secondary} untold={kept.untold} glass={glass} drawn={setScheme} />
+      <LookApplied app={app} theme={theme} own={own} mobileNative={mobileNative} secondary={secondary} untold={kept.untold} glass={glass} drawn={setScheme} failed={failed} />
       {own ? <GlassCommand /> : null}
       {own ? <GlassTold glass={glass} /> : null}
       <Toasts items={items} durationMs={NOTICE_MS} onDismiss={(id) => setItems((now) => now.filter((item) => item.id !== id))} />
@@ -382,6 +390,47 @@ function UndoBridge({ notify, dismiss, words }: { notify: Notify; dismiss: (said
   return null;
 }
 
+/** Forwards Sigrid interaction events to native mobile haptics (`tauri-plugin-haptics`). Inert in browsers and on desktop. */
+function HapticsBridge({ failed }: { failed: TauriErrorHandler }) {
+  useInteractionEvents(useHaptics({ onError: failed }));
+  return null;
+}
+
+/**
+ * Wires Android hardware/gesture Back once for the shell: dismisses open Sigrid overlays first, walks browser history
+ * when available, and asks for a second press within `EXIT_CONFIRM_MS` at the root before exiting. Inert outside Android Tauri.
+ */
+function BackBridge({ notify, words, failed }: { notify: Notify; words: ShellWords; failed: TauriErrorHandler }) {
+  const lastPress = useRef(-Infinity);
+  useBackNavigation(undefined, {
+    onError: failed,
+    onUnhandled: (payload) => {
+      if (payload.canGoBack) {
+        lastPress.current = -Infinity;
+        window.history.back();
+        return;
+      }
+      const now = Date.now();
+      if (now - lastPress.current > EXIT_CONFIRM_MS) {
+        lastPress.current = now;
+        notify(words.backToExit, { id: 'imago.exit' });
+        return;
+      }
+      lastPress.current = -Infinity;
+      void tauriApi.exit?.(0).catch((error: unknown) => failed('exit', error));
+    },
+  });
+  return null;
+}
+
+/** Reads the resolved `--color-paper` ground colour as `#rrggbb` for mobile system bars, or `undefined` when unavailable. */
+function paperGround(): string | undefined {
+  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return undefined;
+  const raw = document.documentElement.style.getPropertyValue('--color-paper') || getComputedStyle(document.documentElement).getPropertyValue('--color-paper');
+  const value = raw.trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(value) ? value : undefined;
+}
+
 /** No motion and Sigrid's presets of it as commands of the palette, the one in use checked: the same in every app, and kept. */
 function MotionCommands({ app }: { app: App }) {
   useMotionCommands(motionOf(app));
@@ -389,10 +438,11 @@ function MotionCommands({ app }: { app: App }) {
 }
 
 /**
- * Light, dark and the system's look as commands, and the window told of the choice and of the scheme drawn, when either changes;
- * one that did not say what it keeps is told nothing until the person chooses, so that its own is not written over.
+ * Light, dark and the system's look as commands, and the window (or mobile system bars) told of the choice and of the
+ * scheme drawn, when either changes; a desktop window that did not say what it keeps is told nothing until the person
+ * chooses, so that its own is not written over.
  */
-function LookApplied({ app, theme, own, secondary, untold, glass, drawn }: { app: App; theme: ThemeDef; own: boolean; secondary: boolean; untold: boolean; glass: boolean; drawn: (scheme: 'light' | 'dark') => void }) {
+function LookApplied({ app, theme, own, mobileNative, secondary, untold, glass, drawn, failed }: { app: App; theme: ThemeDef; own: boolean; mobileNative: boolean; secondary: boolean; untold: boolean; glass: boolean; drawn: (scheme: 'light' | 'dark') => void; failed: TauriErrorHandler }) {
   const { choice, scheme } = useSchemeCommands(lookOf(app, glass, secondary, theme));
   useEffect(() => drawn(scheme), [drawn, scheme]);
   const unchosen = useRef(untold ? choice : null);
@@ -401,6 +451,16 @@ function LookApplied({ app, theme, own, secondary, untold, glass, drawn }: { app
     unchosen.current = null;
     themeTold = setTheme({ theme: choice, resolved: scheme });
   }, [own, choice, scheme]);
+  useWindowTheme(scheme, {
+    command: MOBILE_SYSTEM_BARS,
+    mobile: true,
+    enabled: mobileNative,
+    args: (resolved) => {
+      const background = paperGround();
+      return background ? { theme: resolved, background } : { theme: resolved };
+    },
+    onError: failed,
+  });
   return null;
 }
 

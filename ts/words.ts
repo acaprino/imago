@@ -23,6 +23,8 @@ export interface ShellWords {
   /** An undo that failed, named by what it would have taken back, and the button of its notice that tries it again. */
   undoFailed: (label: string) => string;
   retryUndo: string;
+  /** Shown on the first Android Back press at the root before exiting on a second press. */
+  backToExit: string;
 }
 
 export const SHELL_WORDS: ShellWords = {
@@ -38,6 +40,7 @@ export const SHELL_WORDS: ShellWords = {
   windowFailed: (call, cause) => `The window did not answer (${call}): ${cause}`,
   undoFailed: (label) => `Could not undo: ${label}`,
   retryUndo: 'Retry undo',
+  backToExit: 'Press back again to exit',
 };
 
 const ITALIAN_SHELL_WORDS: ShellWords = {
@@ -53,6 +56,7 @@ const ITALIAN_SHELL_WORDS: ShellWords = {
   windowFailed: (call, cause) => `La finestra non ha risposto (${call}): ${cause}`,
   undoFailed: (label) => `Impossibile annullare: ${label}`,
   retryUndo: 'Riprova ad annullare',
+  backToExit: 'Premi di nuovo indietro per uscire',
 };
 
 /** The shell's words in each language Sigrid speaks. */
