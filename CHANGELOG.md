@@ -3,6 +3,14 @@
 One section per release, newest first: `## <version>` and what changed for whoever uses the app. The section of the
 version the files hold is the release's notes on GitHub; the pull request into main is refused without it.
 
+## 0.0.6
+
+The shell wires Sigrid's native Tauri desktop and mobile hooks once at the root so apps need no platform glue.
+
+- **Native host markers and overscroll lock.** `ShellProvider` calls `useNativeHost()` automatically on Tauri desktop and mobile, stamping `data-native-host`, `data-tauri` and `data-platform` on the root.
+- **Mobile haptics, Android Back and system-bars theme sync.** On Tauri mobile, the shell subscribes `useHaptics` to Sigrid's interaction events, intercepts Android Back (`useBackNavigation`: closes open Sigrid overlays first, walks history, then asks for a second press with a localized notice `backToExit` before exiting), and syncs mobile system bars (`set_system_bars`) with the resolved scheme and `--color-paper` ground colour.
+- `imago-check` (`shell-import`) now flags direct app imports of `useNativeHost`, `useBackNavigation`, `useHaptics`, `useTauriNative` and `TauriNative`.
+
 ## 0.0.5
 
 The shell takes more of Sigrid 0.0.25, so an app writes less of its own.
