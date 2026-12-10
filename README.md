@@ -1,72 +1,98 @@
 # Imago
 
-The base shell of Shinatama, Xiox, Mukade, Muro and Daodan, built with the design system
-[Sigrid](https://github.com/acaprino/sigrid): the window of a Tauri app on Windows 11, the one frame the apps share, their look,
-and the identity and the icon of each. The components are Sigrid's. An app depends on a release of this repository.
+**Give React apps a shared Windows 11 desktop shell.**
 
-What exists: the React shell (`defineApp`, `startApp`, `AppWindow` and the rest of `@acaprino/imago`), the theme preset, the crate
-`imago-shell` (the native side of the window), the icons of the apps' executables, the check `imago-check`, and a demo app. Every
-release has a version of its own, raised on `develop` before the pull request into `main`; a published version is never replaced.
+[![Latest release](https://img.shields.io/github/v/release/acaprino/imago?sort=date&style=flat-square)](https://github.com/acaprino/imago/releases/latest)
+[![Verify](https://img.shields.io/github/actions/workflow/status/acaprino/imago/verify.yml?branch=develop&style=flat-square&label=verify)](https://github.com/acaprino/imago/actions/workflows/verify.yml)
+[![Release build](https://img.shields.io/github/actions/workflow/status/acaprino/imago/release.yml?branch=main&style=flat-square&label=release%20build)](https://github.com/acaprino/imago/actions/workflows/release.yml)
+[![License](https://img.shields.io/github/license/acaprino/imago?style=flat-square)](LICENSE)
 
-The design system Imago was up to 0.4.1 (CSS, string renderers, tokens, gallery) is gone; its removed names are listed in the table "Moving from 0.4.1" of [docs/using-imago.md](docs/using-imago.md).
+[Try the demo](#try-the-demo) · [Add Imago to an app](#add-imago-to-an-app) · [Docs](#documentation) · [Report a bug](https://github.com/acaprino/imago/issues/new)
 
-## The documents
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-items-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/demo-items-light.png">
+  <img src="docs/images/demo-items-light.png" alt="Imago demo showing the Items view, a status sidebar, and the details of the selected Aurora atlas cache.">
+</picture>
 
-[docs/design-file.md](docs/design-file.md) is the canon. Read it before UI work.
+<sub>Imago's browser demo with a simulated window and fictional observatory data.</sub>
 
-| Document | What it is |
-|---|---|
-| [docs/design-file.md](docs/design-file.md) | Who owns what, the look, the frame, the window, what a program checks and what a person checks |
-| [docs/using-imago.md](docs/using-imago.md) | How an app adopts the package: the dependency lines, the imports, the window's wiring, the icons, the lines for its `AGENTS.md` and `CLAUDE.md`, the `"imago"` block of its check, and the table "Moving from 0.4.1" |
-| [docs/desktop-shell.md](docs/desktop-shell.md) | The window techniques, the crate, the wiring order of an app, WebView2 recovery and the rebuilding contract |
-| [docs/verification.md](docs/verification.md) | What has been run on a real window, and what has not |
+Imago pairs a React frame with a native Tauri window. Apps supply their screens, commands, name, and accent. Imago supplies the frame, title bar, command palette, notifications, and saved appearance preferences, using [Sigrid](https://github.com/acaprino/sigrid) for the UI.
 
-## What is where
+- **Use one frame across apps.** `AppWindow` provides regions for navigation, tools, status, content, and an inspector. It adapts them as the window narrows.
+- **Declare an action once.** The shell connects Sigrid commands to controls, keyboard shortcuts, the palette, and undo notices.
+- **Get native Windows behavior.** The `imago-shell` crate handles Snap Layouts, window state, material and theme, and WebView2 process recovery.
+- **Check the integration.** `imago-check` catches mismatched dependency pins, superseded APIs, and shell components owned by Imago.
 
-| Folder | What |
-|---|---|
-| `ts/` | The package: the React shell and the theme preset, `@acaprino/imago`. |
-| `icons/` | The icons of each app's executables, made by `npm run icons`. |
-| `crates/imago-shell/` | The Rust side of the shell: material and theme, Snap Layouts, navigation guard, WebView2 recovery, window state. |
-| `examples/demo/` | The demo app: a small app on the shell, in a real Tauri window, and the screen capture that checks it. |
-| `docs/` | The documents above. |
-| `tests/` | The tests of the package, of the documents and of the demo's page. |
-| `scripts/` | The icon build, and `scripts/check/`, the program `imago-check`. |
-| `.github/` | The verify and release workflows, and `release.json`, which says what a release writes. |
+## Try the demo
 
-## Scripts
+Use Node.js 24 and npm from the repository root. Start the browser demo with:
 
-They compile or test, so GitHub Actions runs them and no developer's machine does, but for `demo:fetch`, `capture` and `icons`
-([AGENTS.md](AGENTS.md)).
+```bash
+npm ci
+npm run build:package
+npm run demo:serve
+```
 
-| Command | What |
-|---|---|
-| `npm run build` | Compiles the package into `lib/`, type-checks it and the demo's page, and builds the page. |
-| `npm run check` | `sigrid-audit`, Sigrid's unified audit (its `sigrid-check` with the rule `own-class`, the theme and its contrast, the scale and the flows), on `ts/` and on the demo's page. |
-| `npm run test:demo` | Opens the built demo in a browser, in both schemes and at the widths where the frame changes, and in a window that pretends to be Tauri's, and measures each view as drawn with Sigrid's `auditPage`. Its photographs are in `examples/demo/shots/`, and in the artifact `demo-shots` of a release run. |
-| `npm run test:install` | Packs the package as a release gives it, installs it in an empty project and imports it. |
-| `npm test` | The unit tests (`node --test`), the document tests and the tests of `imago-check` included. |
-| `npm run verify` | All of the above and `cargo test -p imago-shell`. Verify on develop runs only the fast ones, on Linux (`.github/verify.json`); the release runs the rest, `test:demo` in its job `demo` ([AGENTS.md](AGENTS.md), "Minimal checks on develop"). |
-| `npm run icons` | Draws the icons of the apps' executables into `icons/<app>/`, on Windows with the font Segoe UI Variable Display; `-- --check` only compares. |
-| `npm run demo:web` | Builds the demo's page into `examples/demo/dist`. `demo:build` runs it first. |
-| `npm run demo:serve` | Serves the demo's page with Vite, for `npm run demo`. |
-| `npm run demo` | Starts the demo app in development. It builds Rust. |
-| `npm run demo:build` | Builds the demo program with `tauri build`. The release workflow's job `demo` runs it. |
-| `npm run demo:fetch` | Downloads the demo app that the release workflow built (the artifact `imago-demo`) to `examples/demo/app/`, from the latest successful release run started on `develop` and no other (a pull request's artifact is never taken: `capture` starts the program and clicks it). Prints the run and the commit it was built from, and warns when that is not this checkout's `HEAD`; `-- --dry-run` only says which. Needs the `gh` CLI, signed in. |
-| `npm run capture` | Photographs the demo window from the screen in both themes over a dark and a bright window, and drives it with the real mouse. Run `npm run demo:fetch` first. Needs a Windows 11 desktop session. |
+Open [the demo at 127.0.0.1:1420](http://127.0.0.1:1420). The **Items** view opens inside `AppWindow`. Press **Ctrl+K** to open the palette or choose **New item** to try a command from the UI.
 
-## Using it
+<details>
+<summary><strong>Try the native Windows 11 window</strong></summary>
 
-An app takes the asset of a release
-(`https://github.com/acaprino/imago/releases/download/v<x>/acaprino-imago-<x>.tgz`) and the crate at its tag (`imago-shell = { git =
-"https://github.com/acaprino/imago", tag = "v<x>" }`), with Sigrid 0.0.6 or later and React 19 as peers, and runs `npx imago-check` before it
-says UI work is done. [docs/using-imago.md](docs/using-imago.md) has the rest.
+The release workflow's demo job uploads `imago-demo` and `demo-shots`. With a signed-in GitHub CLI, use `npm run demo:fetch` to download the demo from the latest successful release workflow run started on `develop`. Run `npm run capture` in a Windows 11 desktop session to capture the native window in both schemes. [Release workflow](https://github.com/acaprino/imago/actions/workflows/release.yml) · [Verification notes](docs/verification.md)
 
-## Releases
+</details>
 
-Work happens on `develop`. The version is raised there (`node .github/scripts/release.mjs bump <patch|minor|major>`, with
-its section in [CHANGELOG.md](CHANGELOG.md)), and a release is the pull request develop → main, merged when its check
-"version and changelog" and Verify are green. The release workflow runs `npm ci`, the package's checks, `cargo test -p imago-shell` and `npm pack` on Windows, and the demo's test and build beside them,
-then publishes the tag `v<version>` and a GitHub Release whose one asset is the npm package, `acaprino-imago-<version>.tgz`,
-with the changelog section as its notes; nothing is committed to `main`. Started by hand on `develop`, it publishes the same
-package as the pre-release `dev-<commit>`. See [AGENTS.md](AGENTS.md).
+## Add Imago to an app
+
+Install the published package and its peers in a React 19 app. This example uses the released Imago 0.0.5 and the Sigrid version it was built against.
+
+```bash
+npm install https://github.com/acaprino/imago/releases/download/v0.0.5/acaprino-imago-0.0.5.tgz https://github.com/acaprino/sigrid/releases/download/v0.0.25/acaprino-sigrid-0.0.25.tgz react@19 react-dom@19 @tauri-apps/api@2.12.4
+```
+
+In a React entry point with a `<div id="app"></div>`, a single-screen app can start like this.
+
+```tsx
+import { AppWindow, defineApp, startApp } from '@acaprino/imago'
+import { Text } from '@acaprino/sigrid/primitives'
+import '@acaprino/sigrid/styles.css'
+
+const app = defineApp({
+  id: 'my-app', name: 'My app', lang: 'en', accent: '#00857a',
+  storage: { scheme: 'my-app.theme', zoom: 'my-app.zoom', sidebar: 'my-app.sidebar' },
+})
+
+startApp(app, document.getElementById('app')!, (
+  <AppWindow views={[{ id: 'items', label: 'Items', icon: 'package' }]} view="items" onView={() => {}}>
+    <Text>Ready</Text>
+  </AppWindow>
+))
+```
+
+The frame opens on **Items** and displays **Ready**. For a native window, pin the companion Rust crate to the **same Imago release**.
+
+```toml
+[dependencies]
+imago-shell = { git = "https://github.com/acaprino/imago", tag = "v0.0.5" }
+```
+
+> [!IMPORTANT]
+> Keep the npm package and crate pins in sync when upgrading. The integration guide covers the Tauri version, plugin registration, WebView2 recovery handler, and browser setup. [Integration guide](docs/using-imago.md)
+
+## Documentation
+
+| Task | Guide |
+| --- | --- |
+| Integrate the React shell or migrate from Imago 0.4.1 | [Using Imago](docs/using-imago.md) |
+| Work on the frame, command model, or visual rules | [Design specification](docs/design-file.md) |
+| Wire a native window | [Desktop shell](docs/desktop-shell.md) |
+| Check behavior on real windows | [Verification records](docs/verification.md) |
+
+## Contributing
+
+Open issues with the app, platform, Imago version, and steps to reproduce. Work goes to `develop`. The [contributor instructions](AGENTS.md) cover the fast Verify jobs and the Windows release checks. [Changelog](CHANGELOG.md)
+
+## License
+
+[Apache-2.0](LICENSE).
