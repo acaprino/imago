@@ -96,3 +96,5 @@ Open issues with the app, platform, Imago version, and steps to reproduce. Work 
 ## License
 
 [Apache-2.0](LICENSE).
+
+The [cross-application harness tests](https://github.com/acaprino/mukade/blob/develop/docs/verification/harness-support.md) record the most recent verified version of each CLI, including plugin installation, removal and process shutdown.

@@ -275,3 +275,9 @@ the name). `imago-check` reports every one of them (rule `removed-name`).
 | `@acaprino/imago/graph-layout` | `@acaprino/sigrid/graph` |
 | `@acaprino/imago/react` | `@acaprino/sigrid/layout` |
 | `@acaprino/imago/tokens` | `colorTheme` of `@acaprino/sigrid` |
+
+## Coding-agent harnesses
+
+Use the Sigrid plugin when working on an Imago app in Codex CLI, Claude Code, Pi, OpenCode, DeepSeek Harness, Hermes Agent or Antigravity CLI. Its UI skill points into the installed Imago package, so the shell guidance matches the application's dependency. Run `npx --no imago-check --root .` in the application after changing its shell. The checker reads the same project configuration in every harness.
+
+[Plugin installation](https://github.com/acaprino/sigrid/blob/develop/plugins/sigrid/README.md) · [Tested harness versions](https://github.com/acaprino/mukade/blob/develop/docs/verification/harness-support.md)
