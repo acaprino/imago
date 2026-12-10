@@ -150,6 +150,12 @@ describe('shell-import', () => {
     assert.match(rules.shellImport(parseSource('src/a.tsx', names))[0].message, /useSoundChoice of @acaprino\/imago/);
   });
 
+  test('finds native host, Back and haptics hooks from @acaprino/sigrid/tauri, which the shell wires once', () => {
+    const names = "import { TauriNative, useBackNavigation, useHaptics, useNativeHost, useTauriNative, createNativeDialogs } from '@acaprino/sigrid/tauri';\n";
+    assert.deepEqual(found(names), ['1 TauriNative', '1 useBackNavigation', '1 useHaptics', '1 useNativeHost', '1 useTauriNative']);
+    assert.match(rules.shellImport(parseSource('src/a.tsx', names))[0].message, /startApp of @acaprino\/imago/);
+  });
+
   test('leaves the other parts, the types, and the same names of another module or of the app', () => {
     const fine = "import { Inspector, Panel, Sidebar, type AppShellProps } from '@acaprino/sigrid/layout';\nimport type { Toasts } from '@acaprino/sigrid/components';\nimport { Toasts as Own } from './toasts';\nimport { AppWindow } from '@acaprino/imago';\n// import { AppShell } from '@acaprino/sigrid/layout'\nconst TitleBar = () => null;\nconst b = <TitleBar />;\nimport * as layout from '@acaprino/sigrid/layout';\nconst c = <layout.Panel title=\"x\" />;\n";
     assert.deepEqual(found(fine), []);

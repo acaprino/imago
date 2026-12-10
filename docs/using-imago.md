@@ -101,9 +101,10 @@ Because the shell mounts Sigrid's `CommandsProvider` (and its `InteractionProvid
 the window, any command or action that declares `undo` automatically shows a notice with Undo and binds `Z` outside text
 fields and `ownKeysIn` (R12); an undo that fails says so in the same place, with a button that tries it again. Use `cue`
 with `Count` or `useInteractionCue` to notify distant counters or sections without prop drilling, offer the opt-in sounds in
-the settings with `useSoundChoice` and `SoundSettings` (the shell plays them), use
+the settings with `useSoundChoice` and `SoundSettings` (the shell plays them, and also wires `useNativeHost`, Android
+`useBackNavigation`, mobile `useHaptics` and mobile `set_system_bars` theme sync automatically), use
 `useInteractionEvents` to observe semantic events (`start`, `commit`, `reject`, `undo`, `cue`, `detent`), and
-`useInteractionFeedback` from `@acaprino/sigrid/tauri` when forwarding opt-in feedback to a native command. `examples/demo/src`
+`useInteractionFeedback` from `@acaprino/sigrid/tauri` only when forwarding opt-in feedback to a custom native command. `examples/demo/src`
 of the repository `acaprino/imago` is a whole app: views, a list with its details, a form, the notices, a job, a screen that
 fails, and an interactive UI Studio with the live colour, the person's choice of motion and sound, Sigrid's controls and
 layouts, and a live event and undo stream. With `?it` after its address the shell and Sigrid's parts speak Italian.

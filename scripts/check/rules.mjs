@@ -41,6 +41,9 @@ const SHELL = new Map([
   // How the app moves and sounds is the person's choice, kept and put on the window once: a second keeper would be a second controller.
   ['applyKeptMotion', 'startApp'], ['useMotionCommands', 'startApp'], ['useKeptMotion', 'useMotionChoice'],
   ['InteractionSound', 'useSoundChoice'], ['useKeptSound', 'useSoundChoice'],
+  // Native host markers, Android Back and mobile haptics are wired once by the shell so apps never duplicate listeners or haptics.
+  ['useNativeHost', 'startApp'], ['useBackNavigation', 'startApp'], ['useHaptics', 'startApp'],
+  ['useTauriNative', 'startApp'], ['TauriNative', 'startApp'],
 ]);
 
 /**
