@@ -1,6 +1,6 @@
 // The one window of an app of the suite: Sigrid's frame with its regions in one order, the views where the width puts them,
 // and the keys every app has. An app fills the regions and draws its screen; it draws no frame.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMedia, useWords, type SigridCommandId } from '@acaprino/sigrid';
 import { Icon, Spacer, type IconName } from '@acaprino/sigrid/primitives';
 import { APP_SHELL_STEPS, AppShell, BottomTab, BottomTabs, DrawerButton, TitleBar, Toolbar, ToolbarBrand, ToolbarButton, ToolbarSpacer, ToolbarTab, ToolbarTabs, WindowControls } from '@acaprino/sigrid/layout';
@@ -130,9 +130,12 @@ export function AppWindow<Id extends string>({ views, view, onView, tools, statu
   const keys = useMedia('(width >= 1000px)');
   // The views: in the bar from 860px, at the foot under 620px in a browser, in a row under the bar otherwise.
   const wide = useMedia('(width >= 860px)');
-  const narrow = useMedia('(width < 620px)');
+  const narrow = useMedia(`(width < ${APP_SHELL_STEPS.rail}px)`);
   const phone = narrow && !own;
   useFocusKept(view, wide, phone, collapsed);
+  // A drawer left open while resizing must not return over the page when the window narrows again.
+  const hasSidebar = Boolean(sidebar);
+  useEffect(() => { if (!narrow || !hasSidebar) setOpen(false); }, [narrow, hasSidebar]);
 
   useCommand({ id: SEARCH, label: words.search, group: words.views, keys: 'Ctrl+F', icon: <Icon name="search" />, run: () => { if (search) search(); else notify(words.noSearch, { id: SEARCH }); } });
   const go = (next: string): void => {
@@ -140,6 +143,7 @@ export function AppWindow<Id extends string>({ views, view, onView, tools, statu
     onView(next as Id);
   };
   const ViewTab = phone ? BottomTab : ToolbarTab;
+  // A single string lets Sigrid reserve the bold label's width, keeping the neighbouring controls still.
   const places = views.map(({ id, label, icon, count }) => (
     <ViewTab key={id} value={id} icon={narrow ? <Icon name={icon} /> : undefined}>{count ? `${label} ${count}` : label}</ViewTab>
   ));
@@ -162,7 +166,7 @@ export function AppWindow<Id extends string>({ views, view, onView, tools, statu
         titleBar={
           <TitleBar dragProps={own ? DRAG_REGION : undefined} windowControls={own ? <WindowControls {...controls} {...snap} /> : undefined}>
             <Toolbar aria-label={app.name}>
-              {navigation ? <DrawerButton onOpen={() => setOpen(true)} /> : null}
+              {navigation ? <DrawerButton open={open} onOpen={() => setOpen((now) => !now)} /> : null}
               <ToolbarBrand name={app.name} />
               {wide ? tabs : null}
               <ToolbarSpacer />

@@ -1,12 +1,12 @@
 // The start of an app: its look on the page before anything is drawn, then the app inside the shell.
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { InteractionSound, LOCALE_BY_LANGUAGE, MotionProvider, WORDS_BY_LANGUAGE, WordsProvider, withWords } from '@acaprino/sigrid';
-import { applyKeptMotion, applyKeptScheme, CommandsProvider, useKeptMotion, useKeptSound } from '@acaprino/sigrid/assemblies';
+import { LOCALE_BY_LANGUAGE, WORDS_BY_LANGUAGE, WordsProvider, withWords } from '@acaprino/sigrid';
+import { applyKeptMotion, applyKeptScheme, CommandsProvider } from '@acaprino/sigrid/assemblies';
 import { readHost } from '@acaprino/sigrid/tauri';
 import type { App } from './app.js';
-import { dress, keepShellMotion, motionOf } from './preset.js';
-import { keptGlass, keptTheme, lookOf, ShellProvider, type Kept } from './shell.js';
+import { keepShellMotion, lookOf, motionOf, shellPreset } from './preset.js';
+import { keptGlass, keptTheme, ShellProvider, type Kept } from './shell.js';
 import { languageOf } from './words.js';
 
 const CHOICES = ['light', 'dark', 'system'];
@@ -22,18 +22,6 @@ function keepChoice(key: string, kept?: unknown): void {
   } catch {
     // No storage here.
   }
-}
-
-/** How the app moves: the person's choice, kept (Sigrid's `useKeptMotion`), from the suite's own until they make one. */
-function Moved({ app, children }: { app: App; children: ReactNode }) {
-  const [motion] = useKeptMotion(motionOf(app));
-  return <MotionProvider animated={motion.enabled} ease={motion.ease} pace={motion.pace} settings={motion.settings}>{children}</MotionProvider>;
-}
-
-/** The sounds of what a command or a control does, once for the window: off until the person turns them on, and kept. */
-function Sounded({ app }: { app: App }) {
-  const [sound] = useKeptSound(app.storage.sound);
-  return <InteractionSound {...sound} />;
 }
 
 /** What `startApp` can be asked besides the app and its root. */
@@ -54,10 +42,10 @@ export interface StartOptions {
 export function startApp(app: App, root: HTMLElement, node: ReactNode, options: StartOptions = {}): () => void {
   const secondary = options.secondary === true;
   document.documentElement.lang = app.lang;
-  dress(document.documentElement);
+  const preset = shellPreset(app, app);
   // How the app moves is on the page before anything is drawn, as its scheme is.
-  keepShellMotion(app.storage.motion);
-  applyKeptMotion(motionOf(app));
+  keepShellMotion(app.storage.motion, preset);
+  const motion = applyKeptMotion(motionOf(app));
   // Sigrid's words and its dates and numbers in the app's language, with the app's own words in their place: one object.
   const language = languageOf(app.lang);
   const words = withWords(WORDS_BY_LANGUAGE[language], app.words?.sigrid);
@@ -65,22 +53,21 @@ export function startApp(app: App, root: HTMLElement, node: ReactNode, options: 
   let gone = false;
   const draw = (kept: Kept): void => {
     if (gone) return;
-    applyKeptScheme(lookOf(app, kept.glass === true, secondary));
+    applyKeptScheme(lookOf(app.storage.scheme, preset, motion, kept.glass === true, secondary));
     react.render(
-      <Moved app={app}>
-        <WordsProvider words={words} locale={LOCALE_BY_LANGUAGE[language]}>
-          <CommandsProvider ownKeysIn={app.ownKeysIn}>
-            {secondary ? null : <Sounded app={app} />}
-            <ShellProvider app={app} kept={kept} secondary={secondary}>{node}</ShellProvider>
-          </CommandsProvider>
-        </WordsProvider>
-      </Moved>,
+      <WordsProvider words={words} locale={LOCALE_BY_LANGUAGE[language]}>
+        <CommandsProvider ownKeysIn={app.ownKeysIn}>
+          <ShellProvider app={app} kept={kept} secondary={secondary}>{node}</ShellProvider>
+        </CommandsProvider>
+      </WordsProvider>,
     );
   };
   if (readHost().ownWindow && !secondary) {
     // What the browser keeps, until the window has said what it keeps: a page loaded again is on screen meanwhile.
-    applyKeptScheme(lookOf(app));
+    keepChoice(app.storage.scheme);
+    applyKeptScheme(lookOf(app.storage.scheme, preset, motion, false, false));
     void Promise.allSettled([keptTheme(), keptGlass()]).then(([theme, glass]) => {
+      if (gone) return;
       if (theme.status === 'fulfilled') keepChoice(app.storage.scheme, theme.value);
       else console.warn('imago: kept_theme:', theme.reason);
       if (glass.status === 'rejected') console.warn('imago: kept_glass:', glass.reason);

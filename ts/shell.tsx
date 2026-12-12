@@ -1,12 +1,15 @@
 // What the parts of the shell share, for the whole page: the app, its words, the one stack of notices and the window.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useDesktopGuard, useInteractionEvents, useWords, type ThemeDef } from '@acaprino/sigrid';
+import { createContext, startTransition, use, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  DREAMDIVER_ICONS, IconProvider, InteractionSound, MotionProvider, themeSpec, useDesktopGuard, useWords,
+  type IconPack, type IconPackId, type InteractionSoundPackId, type ThemeDef, type ThemePresetId, type TonePreset,
+} from '@acaprino/sigrid';
 import { useCommand, useInteractionUndo, useKeptMotion, useKeptSound, useMotionCommands, useSchemeCommands, type KeptMotion, type KeptSound, type SchemeCommandsOptions } from '@acaprino/sigrid/assemblies';
 import { Toasts, type ToastItem } from '@acaprino/sigrid/components';
 import { Icon, Text } from '@acaprino/sigrid/primitives';
-import { readHost, tauriApi, useBackNavigation, useHaptics, useNativeHost, useWindowTheme, useZoom, type TauriErrorHandler } from '@acaprino/sigrid/tauri';
+import { readHost, tauriApi, TauriNative, useZoom, type TauriErrorHandler } from '@acaprino/sigrid/tauri';
 import type { App } from './app.js';
-import { motionOf, shellTheme, SHELL_TONE } from './preset.js';
+import { appearanceOf, changeAppearance, lookOf, motionOf, shellPreset, type LookChange } from './preset.js';
 import { useFocusFollowed } from './focus.js';
 import { shellWords, type ShellWords } from './words.js';
 
@@ -66,12 +69,13 @@ export interface WindowHandle {
  */
 export type Glass = readonly [on: boolean, set: (on: boolean) => void];
 
-/**
- * The app's colour, as it is drawn now, and how to change it while the app runs: the whole theme follows at once (Sigrid's
- * engine computes it again from the one colour), in light and in dark. For a preview of colours, a settings page of the look,
- * or the demo; the app's own colour is the one `defineApp` was given, and `reset` goes back to it. Not kept between starts.
- */
+/** A live preview for this window. Scheme, glass, motion and sound preferences are kept separately. */
 export interface Look {
+  /** The Sigrid preset in use, or undefined for the suite's default. */
+  readonly preset: ThemePresetId | undefined;
+  /** Resolved colour tone and sound pack for Sigrid's settings. */
+  readonly tone: TonePreset;
+  readonly soundPack: InteractionSoundPackId | undefined;
   /** The colour the theme is made from now, as `#rrggbb`. */
   readonly accent: string;
   /** The colour of attention named now: a kind, a colour, `none`, or absent for the one Sigrid works out. */
@@ -80,11 +84,11 @@ export interface Look {
   readonly theme: ThemeDef;
   /** The scheme drawn now: the person's light or dark, or the system's. */
   readonly scheme: 'light' | 'dark';
-  /** Whether the colour and the colour of attention are the app's own (nothing changed them). */
+  /** Whether all the appearance choices match the app's definition. */
   readonly own: boolean;
-  /** Another colour, another colour of attention, or both; `spot: null` goes back to the one Sigrid works out. */
-  set(next: { accent?: string; spot?: string | null }): void;
-  /** Back to the app's own colour and colour of attention. */
+  /** Omit a field to keep it. Pass null for the suite preset, automatic spot or the preset's own harmony or tone. */
+  set(next: LookChange): void;
+  /** Restore the appearance declared in defineApp. */
   reset(): void;
 }
 
@@ -139,25 +143,31 @@ export const useMotionChoice = (): MotionKept => useKeptMotion(motionOf(useShell
 export type SoundKept = readonly [kept: KeptSound, change: (next: Partial<KeptSound>) => void];
 export const useSoundChoice = (): SoundKept => useKeptSound(useShell().app.storage.sound);
 
-// The theme of an app as glass, or as clear for a secondary window: one object for each app and material, so that the theme is put
-// again only when the material changes.
-const materials = { glass: new WeakMap<ThemeDef, ThemeDef>(), clear: new WeakMap<ThemeDef, ThemeDef>() };
-const themeOf = (base: ThemeDef, glass: boolean, secondary: boolean): ThemeDef => {
-  const material = secondary ? 'clear' : glass ? 'glass' : null;
-  if (!material) return base;
-  let theme = materials[material].get(base);
-  if (!theme) materials[material].set(base, (theme = { ...base, material }));
-  return theme;
-};
+// The suite starts synchronously. Load a different pack only when chosen, keeping the previous frame until
+// both the semantic icons and the control glyphs are ready. React's use needs the same promise on each render.
+const packs = new Map<IconPackId, Promise<IconPack>>();
 
-/**
- * The app's look, as glass, or as clear in a secondary window, and the key its light, dark or system's choice is kept under.
- * `theme` is the one drawn now (`useLook`); absent, the app's own.
- */
-export const lookOf = (app: App, glass = false, secondary = false, theme: ThemeDef = app.theme): SchemeCommandsOptions => ({ theme: themeOf(theme, glass, secondary), tone: SHELL_TONE, storageKey: app.storage.scheme });
+function loadIcons(id: IconPackId): Promise<IconPack> {
+  switch (id) {
+    case 'neotokyo': return import('@acaprino/sigrid/icons-neotokyo').then((kit) => kit.NEOTOKYO_ICONS);
+    case 'lucide': return import('@acaprino/sigrid/icons-lucide').then((kit) => kit.LUCIDE_ICONS);
+    case 'phosphor': return import('@acaprino/sigrid/icons-phosphor').then((kit) => kit.PHOSPHOR_ICONS);
+    default: throw new Error(`Unsupported Sigrid icon pack: ${id}`);
+  }
+}
+
+function useIcons(id: IconPackId): IconPack {
+  if (id === DREAMDIVER_ICONS.id) return DREAMDIVER_ICONS;
+  if (!packs.has(id)) packs.set(id, loadIcons(id));
+  return use(packs.get(id)!);
+}
+
+function Sounded({ storageKey, pack }: { storageKey: string; pack?: InteractionSoundPackId }) {
+  const [sound] = useKeptSound(storageKey);
+  return <InteractionSound {...sound} pack={pack} />;
+}
 
 const PLUGIN = 'plugin:imago-shell|';
-const MOBILE_SYSTEM_BARS = 'set_system_bars';
 const EXIT_CONFIRM_MS = 2000;
 const READY_FALLBACK_MS = 250;
 const NOTICE_MS = 5000;
@@ -219,35 +229,33 @@ export interface Kept {
 
 /** The state of the shell around the app, with the notices drawn once. */
 export function ShellProvider({ app, kept, secondary = false, children }: { app: App; kept: Kept; secondary?: boolean; children: ReactNode }) {
-  // Stamp `data-native-host`, `data-tauri` and `data-platform` on Tauri desktop and mobile so Sigrid locks document overscroll.
-  useNativeHost();
   // `own`: the desktop window the plugin serves. A secondary window or a mobile Tauri shell is not that one.
   const host = useMemo(() => readHost(), []);
   const inWindow = host.ownWindow;
   const own = inWindow && !secondary;
-  const mobileNative = host.native && host.mobile && !secondary;
   const words = useMemo(() => ({ ...shellWords(app.lang), ...app.words?.shell }), [app]);
   const [glass, setGlass] = useState(own && kept.glass === true);
   const [scheme, setScheme] = useState<'light' | 'dark'>(() => (document.documentElement.dataset.scheme === 'light' ? 'light' : 'dark'));
   const [items, setItems] = useState<Notice[]>([]);
-  // The colour drawn now: the app's own until something changes it (`useLook`). The theme is made again only when it changes.
-  const [colour, setColour] = useState<{ accent: string; spot: string | undefined }>(() => ({ accent: app.accent, spot: app.spot }));
-  const theme = useMemo(
-    () => (colour.accent === app.accent && colour.spot === app.spot ? app.theme : shellTheme({ id: app.id, name: app.name, accent: colour.accent, spot: colour.spot })),
-    [app, colour],
-  );
+  const [motion] = useKeptMotion(motionOf(app));
+  const original = useMemo(() => appearanceOf(app), [app]);
+  const [appearance, setAppearance] = useState(original);
+  const ownLook = appearance.accent === original.accent && appearance.spot === original.spot &&
+    appearance.preset === original.preset && appearance.harmony === original.harmony && appearance.tone === original.tone;
+  const preset = useMemo(() => shellPreset(app, appearance), [app, appearance]);
+  const options = useMemo(() => lookOf(app.storage.scheme, preset, motion, glass, secondary), [app, preset, motion, glass, secondary]);
+  const theme = useMemo(() => ownLook ? app.theme : themeSpec(preset), [ownLook, app, preset]);
+  const icons = useIcons(preset.iconPack);
   const look = useMemo<Look>(() => ({
-    accent: colour.accent,
-    spot: colour.spot,
-    theme,
-    scheme,
-    own: colour.accent === app.accent && colour.spot === app.spot,
-    set: (next) => setColour((now) => ({
-      accent: next.accent !== undefined && /^#[0-9a-f]{6}$/i.test(next.accent) ? next.accent.toLowerCase() : now.accent,
-      spot: next.spot === undefined ? now.spot : next.spot === null ? undefined : next.spot,
-    })),
-    reset: () => setColour({ accent: app.accent, spot: app.spot }),
-  }), [app, colour, theme, scheme]);
+    accent: appearance.accent, spot: appearance.spot, preset: appearance.preset,
+    tone: preset.tone, soundPack: preset.soundPack ?? undefined, theme, scheme, own: ownLook,
+    set: (next) => {
+      const apply = () => setAppearance((now) => changeAppearance(now, next));
+      if (next.preset === undefined) apply();
+      else startTransition(apply);
+    },
+    reset: () => setAppearance(original),
+  }), [appearance, preset, theme, scheme, ownLook, original]);
   const [said, setSaid] = useState<readonly Said[]>([]);
   const pressed = useRef(new Map<string, () => void>());
   const [title, setTitle] = useState<string | null>(null);
@@ -265,6 +273,15 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
     setItems((now) => [...now.filter(({ said }) => said === undefined || said !== item.said), item]);
   }, [app]);
   const dismissSaid = useCallback((said: string) => setItems((now) => now.filter((item) => item.said !== said)), []);
+  // Back is a timed prompt, even when the app files ordinary notices away. Remove it as soon as the second press expires.
+  const exitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(exitTimer.current), []);
+  const promptExit = () => {
+    const item = { id: `notice-${++notices}`, said: 'imago.exit', text: words.backToExit };
+    setItems((now) => [...now.filter((other) => other.said !== item.said), item]);
+    clearTimeout(exitTimer.current);
+    exitTimer.current = setTimeout(() => dismissSaid(item.said), EXIT_CONFIRM_MS);
+  };
   const read = useCallback(() => setSaid((now) => (now.some(({ unread }) => unread) ? now.map((item) => ({ ...item, unread: false })) : now)), []);
   const clear = useCallback(() => setSaid([]), []);
   const failed = useMemo<TauriErrorHandler>(() => (call, error) => {
@@ -351,28 +368,36 @@ export function ShellProvider({ app, kept, secondary = false, children }: { app:
   useEffect(() => {
     if (!own) return;
     const listening = tauriApi.listen<string>('notice-pressed', ({ payload }) => {
-      pressed.current.get(payload)?.();
+      const handler = pressed.current.get(payload);
       pressed.current.delete(payload);
+      handler?.();
     });
     listening.catch((error: unknown) => console.warn('imago: notice-pressed:', error));
     return () => { listening.then((stop) => stop(), () => {}); };
   }, [own]);
 
   return (
-    <ShellContext value={shell}>
-      {children}
-      {/* What is kept and does not float is heard. */}
-      {app.keepNotices ? <Text as="div" srOnly role="status">{said[0] ? <Text key={said[0].id}>{said[0].text}</Text> : null}</Text> : null}
-      {/* After the app, so that its commands come after the app's in the palette. */}
-      {secondary ? null : <UndoBridge notify={notify} dismiss={dismissSaid} words={words} />}
-      {secondary ? null : <HapticsBridge failed={failed} />}
-      {secondary ? null : <BackBridge notify={notify} words={words} failed={failed} />}
-      {secondary ? null : <MotionCommands app={app} />}
-      <LookApplied app={app} theme={theme} own={own} mobileNative={mobileNative} secondary={secondary} untold={kept.untold} glass={glass} drawn={setScheme} failed={failed} />
-      {own ? <GlassCommand /> : null}
-      {own ? <GlassTold glass={glass} /> : null}
-      <Toasts items={items} durationMs={NOTICE_MS} onDismiss={(id) => setItems((now) => now.filter((item) => item.id !== id))} />
-    </ShellContext>
+    <MotionProvider animated={motion.enabled} ease={motion.ease} pace={motion.pace} settings={motion.settings}>
+      <IconProvider pack={icons}>
+        <ShellContext value={shell}>
+          {secondary ? null : <Sounded storageKey={app.storage.sound} pack={look.soundPack} />}
+          {children}
+          {/* What is kept and does not float is heard. */}
+          {app.keepNotices ? <Text as="div" srOnly role="status">{said[0] ? <Text key={said[0].id}>{said[0].text}</Text> : null}</Text> : null}
+          {/* After the app, so that its commands come after the app's in the palette. */}
+          {secondary ? null : <UndoBridge notify={notify} dismiss={dismissSaid} words={words} />}
+          <TauriNative
+            back={!secondary} haptics={!secondary} systemBars={!secondary}
+            exitConfirmMs={EXIT_CONFIRM_MS} onExitPrompt={promptExit} onError={failed}
+          />
+          {secondary ? null : <MotionCommands app={app} />}
+          <LookApplied options={options} own={own} untold={kept.untold} drawn={setScheme} />
+          {own ? <GlassCommand /> : null}
+          {own ? <GlassTold glass={glass} /> : null}
+          <Toasts items={items} durationMs={NOTICE_MS} onDismiss={(id) => setItems((now) => now.filter((item) => item.id !== id))} />
+        </ShellContext>
+      </IconProvider>
+    </MotionProvider>
   );
 }
 
@@ -390,47 +415,6 @@ function UndoBridge({ notify, dismiss, words }: { notify: Notify; dismiss: (said
   return null;
 }
 
-/** Forwards Sigrid interaction events to native mobile haptics (`tauri-plugin-haptics`). Inert in browsers and on desktop. */
-function HapticsBridge({ failed }: { failed: TauriErrorHandler }) {
-  useInteractionEvents(useHaptics({ onError: failed }));
-  return null;
-}
-
-/**
- * Wires Android hardware/gesture Back once for the shell: dismisses open Sigrid overlays first, walks browser history
- * when available, and asks for a second press within `EXIT_CONFIRM_MS` at the root before exiting. Inert outside Android Tauri.
- */
-function BackBridge({ notify, words, failed }: { notify: Notify; words: ShellWords; failed: TauriErrorHandler }) {
-  const lastPress = useRef(-Infinity);
-  useBackNavigation(undefined, {
-    onError: failed,
-    onUnhandled: (payload) => {
-      if (payload.canGoBack) {
-        lastPress.current = -Infinity;
-        window.history.back();
-        return;
-      }
-      const now = Date.now();
-      if (now - lastPress.current > EXIT_CONFIRM_MS) {
-        lastPress.current = now;
-        notify(words.backToExit, { id: 'imago.exit' });
-        return;
-      }
-      lastPress.current = -Infinity;
-      void tauriApi.exit?.(0).catch((error: unknown) => failed('exit', error));
-    },
-  });
-  return null;
-}
-
-/** Reads the resolved `--color-paper` ground colour as `#rrggbb` for mobile system bars, or `undefined` when unavailable. */
-function paperGround(): string | undefined {
-  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return undefined;
-  const raw = document.documentElement.style.getPropertyValue('--color-paper') || getComputedStyle(document.documentElement).getPropertyValue('--color-paper');
-  const value = raw.trim().toLowerCase();
-  return /^#[0-9a-f]{6}$/.test(value) ? value : undefined;
-}
-
 /** No motion and Sigrid's presets of it as commands of the palette, the one in use checked: the same in every app, and kept. */
 function MotionCommands({ app }: { app: App }) {
   useMotionCommands(motionOf(app));
@@ -442,8 +426,11 @@ function MotionCommands({ app }: { app: App }) {
  * scheme drawn, when either changes; a desktop window that did not say what it keeps is told nothing until the person
  * chooses, so that its own is not written over.
  */
-function LookApplied({ app, theme, own, mobileNative, secondary, untold, glass, drawn, failed }: { app: App; theme: ThemeDef; own: boolean; mobileNative: boolean; secondary: boolean; untold: boolean; glass: boolean; drawn: (scheme: 'light' | 'dark') => void; failed: TauriErrorHandler }) {
-  const { choice, scheme } = useSchemeCommands(lookOf(app, glass, secondary, theme));
+function LookApplied({ options, own, untold, drawn }: {
+  options: SchemeCommandsOptions; own: boolean; untold: boolean;
+  drawn: (scheme: 'light' | 'dark') => void;
+}) {
+  const { choice, scheme } = useSchemeCommands(options);
   useEffect(() => drawn(scheme), [drawn, scheme]);
   const unchosen = useRef(untold ? choice : null);
   useEffect(() => {
@@ -451,16 +438,6 @@ function LookApplied({ app, theme, own, mobileNative, secondary, untold, glass, 
     unchosen.current = null;
     themeTold = setTheme({ theme: choice, resolved: scheme });
   }, [own, choice, scheme]);
-  useWindowTheme(scheme, {
-    command: MOBILE_SYSTEM_BARS,
-    mobile: true,
-    enabled: mobileNative,
-    args: (resolved) => {
-      const background = paperGround();
-      return background ? { theme: resolved, background } : { theme: resolved };
-    },
-    onError: failed,
-  });
   return null;
 }
 

@@ -3,9 +3,10 @@
 // Sigrid's to prove.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { colorTheme, spotOf } from '@acaprino/sigrid';
+import { readFileSync } from 'node:fs';
+import { colorPalette, DREAMDIVER_THEME, spotOf, THEME_PRESET_IDS, themePresetById, themeSpec, themeVariables } from '@acaprino/sigrid';
 import { defineApp } from '../lib/app.js';
-import { accentsOf, motionOf, SHELL_MOTION, SHELL_TONE, shellTheme } from '../lib/preset.js';
+import { accentsOf, appearanceOf, changeAppearance, lookOf, motionOf, SHELL_MOTION, shellPreset, shellTheme } from '../lib/preset.js';
 import { languageOf, SHELL_WORDS, shellWords } from '../lib/words.js';
 
 describe('the accent', () => {
@@ -54,12 +55,11 @@ describe('what the preset states', () => {
   const theme = shellTheme({ id: 'daodan', name: 'Daodan', accent: '#6ed0ff' });
 
   test('the colours are Sigrid\'s colour theme, from the app\'s colour and the suite\'s ground; the corners, keys, tabs and tone are the suite\'s, and the borders of the controls are Sigrid\'s light ones', () => {
-    const sigrid = colorTheme({ id: 'daodan', label: 'Daodan', color: '#6ed0ff', accentAt: 'scheme', ground: '#1a202c' });
+    const sigrid = colorPalette({ id: 'daodan', label: 'Daodan', color: '#6ed0ff', accentAt: 'scheme', ground: '#1a202c' });
     assert.deepEqual(theme.surfaces, sigrid.surfaces);
     assert.equal(theme.accent[1], sigrid.accent[1]);
     const { shape, radii, keys, controls, tabs, statusStrip } = theme;
-    assert.deepEqual({ shape, radii, keys, controls, tabs, statusStrip }, { shape: 'soft', radii: { sm: 4, md: 6, lg: 10, xl: 10, chip: 4 }, keys: 'boxed', controls: undefined, tabs: 'bold', statusStrip: 'tall' });
-    assert.deepEqual(SHELL_TONE, { intensity: 'theme', light: 'theme' });
+    assert.deepEqual({ shape, radii, keys, controls, tabs, statusStrip }, { shape: 'soft', radii: { sm: 4, md: 6, lg: 10, xl: 10, chip: 4 }, keys: 'boxed', controls: 'divider', tabs: 'bold', statusStrip: 'tall' });
     assert.deepEqual(accentsOf('#6ed0ff'), { dark: theme.surfaces!.dark.accent, light: theme.surfaces!.light.accent });
   });
 });
@@ -86,5 +86,58 @@ describe('the spot', () => {
     const app = { id: 'muro', name: 'Muro', lang: 'en', accent: '#00714f', storage: { scheme: 's', zoom: 'z', sidebar: 'b' } };
     assert.equal(defineApp({ ...app, spot: 'none' }).theme.spot, 'none');
     assert.throws(() => defineApp({ ...app, spot: 'orange' }), /spot of muro/);
+  });
+});
+
+describe('Sigrid presets inside the Imago frame', () => {
+  const app = { id: 'muro', name: 'Muro', lang: 'it', accent: '#00714F', storage: { scheme: 's', zoom: 'z', sidebar: 'b' } };
+
+  test('every preset inherits the app brand, keeps its dials, and honours the host material and saved motion', () => {
+    const motion = { ...SHELL_MOTION, ease: 'linear' as const, pace: 1.5 };
+    for (const id of THEME_PRESET_IDS) {
+      const base = themePresetById(id);
+      const current = defineApp({ ...app, preset: id });
+      const preset = shellPreset(current, current);
+      const expected = themeSpec({ theme: base, id: app.id, label: app.name, color: app.accent });
+      const radii = id === 'ashfall' ? { ...expected.radii, sm: 3 } : expected.radii;
+      assert.deepEqual(current.theme, radii ? { ...expected, radii } : expected);
+      assert.deepEqual(preset.frame, DREAMDIVER_THEME.frame);
+      for (const field of ['density', 'font', 'numeric', 'heading', 'soundPack', 'iconPack', 'tints', 'tone'] as const) {
+        assert.deepEqual(preset[field], base[field], base.id + ' ' + field);
+      }
+      for (const [glass, secondary, material] of [[false, false, 'solid'], [true, false, 'glass'], [true, true, 'clear']] as const) {
+        const { theme, storageKey } = lookOf('s', preset, motion, glass, secondary);
+        assert.equal(storageKey, 's');
+        assert.ok(typeof theme === 'object' && 'look' in theme);
+        assert.equal(theme.look.material, material);
+        assert.deepEqual(theme.motion, { ease: motion.ease, pace: motion.pace });
+        for (const scheme of ['dark', 'light'] as const) {
+          const vars = themeVariables({ theme: themeSpec(theme), scheme });
+          assert.equal(Boolean(vars['--glass-ground']), material === 'glass');
+        }
+      }
+    }
+  });
+
+  test('the native first frame uses the sidebar ground of the default preset in both schemes', () => {
+    const rust = readFileSync(new URL('../crates/imago-shell/src/theme.rs', import.meta.url), 'utf8');
+    for (const scheme of ['dark', 'light'] as const) {
+      const vars = themeVariables({ theme: defineApp(app).theme, scheme });
+      const rgb = vars['--color-sidebar-paper'].slice(1).toUpperCase().match(/../g)!.map((byte) => '0x' + byte);
+      assert.ok(rust.includes(`pub const ${scheme.toUpperCase()}_GROUND: Color = Color(${rgb.join(', ')}, 255);`));
+    }
+  });
+
+  test('invalid definitions fail, incomplete previews leave valid choices alone and null restores automatic values', () => {
+    const invalid = { preset: 'unknown', tone: 'neon', spot: 'red', harmony: 'triad', accent: '#123' };
+    for (const [key, value] of Object.entries(invalid)) assert.throws(() => defineApp({ ...app, [key]: value }), new RegExp(key));
+    const own = appearanceOf(app);
+    const changed = changeAppearance(own, { preset: 'margin', tone: 'vivid', spot: 'QUIET', harmony: 'tetradic' });
+    assert.deepEqual(changeAppearance(changed, invalid as Parameters<typeof changeAppearance>[1]), changed);
+    assert.deepEqual(changeAppearance(changed, { preset: null, tone: null, spot: null, harmony: null }), own);
+    const next = changeAppearance(changed, { accent: '#FF8040' });
+    const theme = themeSpec(shellPreset(app, next));
+    assert.equal(theme.harmony, 'tetradic');
+    assert.equal(theme.spot, spotOf({ color: '#ff8040', harmony: 'analogous' }));
   });
 });

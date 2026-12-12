@@ -128,7 +128,12 @@ export function Words({ view }: { view: 'notices' | 'window' }) {
             <Cluster>
               <Button variant="outline" onClick={() => notify(words)}>The words</Button>
               <Button variant="outline" onClick={() => notify('The item is saved.')}>A notice</Button>
-              <Button variant="outline" onClick={() => notify('The item is gone.', { undo: { onClick: () => notify('The item is back.') } })}>One with Undo</Button>
+              <Button
+                variant="outline"
+                disabled={!words} disabledReason="The field is empty"
+                onAction={() => setWords('')}
+                undo={{ label: 'The words were cleared.', run: () => { setWords(words); notify('The words are back.'); } }}
+              >Clear words</Button>
               <Button variant="outline" onClick={() => notify('The server did not answer.', { kind: 'error' })}>An error</Button>
               <Button variant="outline" onClick={() => notify('The server is busy.', { id: 'busy' })}>Always the same</Button>
             </Cluster>

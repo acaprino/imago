@@ -8,6 +8,24 @@ The 2026-11 measurements below are pre-1.0 historical verification logs recorded
 `1.0.0` initial commit; the commit SHAs, branch names and pre-1.0 Sigrid versions they cite are historical identifiers rather
 than current git references.
 
+## Sigrid 0.0.34 integration review, 2026-12-12
+
+The browser checks below used Chromium on Linux. The desktop and Android tests supply a simulated Tauri interface.
+The historical Windows measurements below predate this change.
+
+| Area | Finding and verification |
+|---|---|
+| Package | The old colour builder prevented compilation. The shell now uses Sigrid's preset API. The package and lock point to the 0.0.34 release asset. The installation test packs Imago and imports it with its peers in an empty project. |
+| Startup | A separate demo build supplied each of the five presets to `defineApp` from the start. In dark at 1440 px and light at 390 px the first screen used the intended font, showed no empty icons and passed `auditPage`. UI Studio showed the declared preset as the reset state. |
+| Frame | At 340 px the last Studio tab previously extended past the viewport. The compact tabs retain accessible names. The page tests also compare toolbar positions across views and resize an open drawer through 620 px and back. |
+| Themes | The gallery exercises all five presets in both schemes on touch and desktop. The quiet chrome uses 3 px and 4 px corners below Ashfall's original 6 px minimum. The adjusted preset covers both sizes without excluding these controls from the audit. |
+| Interactions | Tests cover keyboard focus, a real clipboard write, pending and completed actions, validation, undo, table sorting and column visibility. The Android simulation checks one haptic for a committed action and a visible exit prompt even when ordinary notices are kept. |
+| Window | The Rust background constants had drifted from the default sidebar ground. A package test compares both schemes against Sigrid. The secondary page now has its own icon and uses the clear material. The main window keeps ownership of desktop commands. |
+
+For a native release, check the first frame and resize edges in both schemes, acrylic over a bright and dark background,
+Snap Layouts and recovery after WebView2 restarts. Confirm system bars, vibration and Back on an Android device in a mobile
+host with the required permissions. The browser checks establish the calls and arguments only.
+
 ## The shell and the plugin together
 
 On 2026-11-24 a throwaway run of GitHub Actions (45472732704, commit `2a6ca89`) built the demo, started it on a `windows-latest`

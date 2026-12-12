@@ -3,6 +3,17 @@
 One section per release, newest first: `## <version>` and what changed for whoever uses the app. The section of the
 version the files hold is the release's notes on GitHub; the pull request into main is refused without it.
 
+## Unreleased
+
+- Imago now requires Sigrid 0.0.34 or later. Existing apps retain the Xiox frame, system font and storage keys.
+- `defineApp` accepts `preset`, `harmony` and `tone`. `useLook` previews a complete theme in one window and restores the
+  app defaults without changing the saved scheme, glass, motion or sound. Optional icon packs load on demand.
+- The native default ground matches the new palette. Mobile feedback and Android Back use Sigrid's `TauriNative`.
+  The exit prompt stays visible even in apps that keep ordinary notices in an inbox.
+- The responsive drawer closes when the rail appears. UI Studio demonstrates the five presets, editable colours,
+  clipboard feedback, asynchronous actions, sortable tables, expandable cards and shared undo.
+- `imago-check` detects duplicate frames, theme and motion providers, desktop controls and zoom management.
+
 ## 0.0.6
 
 The shell wires Sigrid's native Tauri desktop and mobile hooks once at the root so apps need no platform glue.

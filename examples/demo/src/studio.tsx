@@ -2,9 +2,17 @@
 // theme made again by Sigrid's engine as it is chosen), the person's choice of motion and sound (`useMotionChoice`, `useSoundChoice`),
 // controls, layouts and the semantic interaction bridge (`useCommand`, `useInteractionEvents`, `useInteractionCue`, R12 Z undo).
 // Zero classes, zero inline styles, zero stylesheets: every piece comes from `@acaprino/sigrid/*` and `@acaprino/imago`.
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   COLORS,
+  isThemePresetId,
+  presetTone,
+  THEME_PRESETS,
+  themePresetById,
+  themeSpec,
+  tonePresetOf,
+  useIconPack,
+  useMedia,
   useInteractionCue,
   useInteractionEvents,
   type InteractionEvent,
@@ -57,12 +65,6 @@ import {
   Slider,
   Split,
   Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Tabs,
   TabsContent,
   TabsList,
@@ -88,7 +90,6 @@ import {
   FocusCard,
   FormField,
   InputGroup,
-  InputGroupButton,
   InputGroupText,
   ItemList,
   ItemRow,
@@ -106,22 +107,26 @@ import {
   ColorMatch,
   MotionChoice,
   SoundSettings,
+  ThemeGallery,
   useCommand,
 } from '@acaprino/sigrid/assemblies';
-import { useLook, useMotionChoice, useNotify, useSoundChoice } from '@acaprino/imago';
+import { DataTable, DataTableColumnsMenu, type DataColumn } from '@acaprino/sigrid/table';
+import { useGlass, useLook, useMotionChoice, useNotify, useSoundChoice } from '@acaprino/imago';
 
 const SUITE_APPS: readonly { id: string; label: string; color: string }[] = [
   // design-check-ignore-next-line color-value: Daodan suite accent preset
   { id: 'daodan', label: 'Daodan', color: '#006398' },
   // design-check-ignore-next-line color-value: Xiox suite accent preset
-  { id: 'xiox', label: 'Xiox', color: '#844C00' },
+  { id: 'xiox', label: 'Xiox', color: '#844c00' },
   // design-check-ignore-next-line color-value: Muro suite accent preset
-  { id: 'muro', label: 'Muro', color: '#00714F' },
+  { id: 'muro', label: 'Muro', color: '#00714f' },
   // design-check-ignore-next-line color-value: Shinatama suite accent preset
-  { id: 'shinatama', label: 'Shinatama', color: '#90355E' },
+  { id: 'shinatama', label: 'Shinatama', color: '#90355e' },
   // design-check-ignore-next-line color-value: Mukade suite accent preset
   { id: 'mukade', label: 'Mukade', color: '#674698' },
 ];
+
+const THEMES = THEME_PRESETS.map((preset) => themeSpec(preset));
 
 const COLOR_MATCH_TEXT = {
   color: 'Theme color',
@@ -150,41 +155,55 @@ const SPARK_VALUES = [14, 18, 16, 22, 27, 25, 31, 36];
 const STUDIO_STEPS: readonly StepItem[] = [
   { label: 'Define app', description: 'Accent hue and storage keys', status: 'done' },
   { label: 'Compose screens', description: 'Sigrid primitives and layouts only', status: 'running' },
-  { label: 'Verify checks', description: 'imago-check and sigrid-check', status: 'todo' },
+  { label: 'Verify checks', description: 'imago-check and sigrid-audit', status: 'todo' },
 ];
 
 type StudioTab = 'look' | 'controls' | 'layouts' | 'events';
 
 function LookTab() {
-  // The app's colour as the shell draws it now: a choice here changes it at once, in the whole window, through the shell.
   const look = useLook();
-  // How the app moves and sounds: the person's choices, which the shell keeps and puts on the whole window. The words of
-  // the two settings are Sigrid's, in the app's language.
+  const [glass] = useGlass();
+  const icons = useIconPack();
   const [motion, changeMotion] = useMotionChoice();
   const [sound, changeSound] = useSoundChoice();
+  const preset = look.preset && themePresetById(look.preset);
   return (
     <Column gap="xl" width="page">
-      <Split>
-        <Column gap="xs">
-          <Heading level={3} size="section">The app's colour</Heading>
-          <Text variant="soft">An app gives one colour. Sigrid's engine makes the whole theme from it, in light and dark, with every contrast held: choose a colour of the suite or any other, and the window changes as you choose.</Text>
-        </Column>
-        <Button variant="outline" disabled={look.own} disabledReason="This is the app's own colour" onClick={look.reset}>
-          <Icon name="undo" />
-          Back to the app's colour
+      <Section title="Window theme" level={3} end={
+        <Button size="sm" variant="outline" disabled={look.own} disabledReason="The app's defaults are already in use" onAction={look.reset}>
+          <Icon name="undo" />Reset look
         </Button>
-      </Split>
+      }>
+        <Text variant="soft">Try a preset across the whole window. The Imago frame and your motion and sound settings stay in place.</Text>
+        <ThemeGallery
+          themes={THEMES}
+          scheme={look.scheme}
+          label="Window theme"
+          material={glass ? 'glass' : 'solid'}
+          selected={look.preset ?? null}
+          onTheme={({ id }) => {
+            if (isThemePresetId(id)) look.set({ preset: id, accent: themePresetById(id).color, tone: null, harmony: null, spot: null });
+          }}
+          custom={{ label: 'Imago', onChoose: look.reset }}
+        />
+        <Text variant="soft">{preset?.label ?? 'Imago'} · {icons.label} icons · {look.soundPack} sounds</Text>
+      </Section>
 
-      <ColorMatch
-        colors={SUITE_APPS.map((preset) => ({ color: preset.color, label: preset.label }))}
-        color={look.accent}
-        harmony={look.theme.harmony}
-        spot={look.spot === 'none' ? null : look.spot}
-        scheme={look.scheme}
-        onColor={(accent) => look.set({ accent })}
-        onSpot={(spot) => look.set({ spot: spot === undefined ? null : spot ?? 'none' })}
-        text={COLOR_MATCH_TEXT}
-      />
+      <Section title="Colours" level={3}>
+        <ColorMatch
+          colors={preset?.palettes ?? SUITE_APPS}
+          color={look.accent}
+          harmony={look.theme.harmony}
+          tone={presetTone(look.tone)}
+          spot={look.theme.spot === 'none' ? null : look.theme.spot}
+          scheme={look.scheme}
+          onColor={(accent) => look.set({ accent })}
+          onHarmony={(harmony) => look.set({ harmony })}
+          onTone={(tone) => look.set({ tone: tonePresetOf(tone) })}
+          onSpot={(spot) => look.set({ spot: spot === undefined ? null : spot ?? 'none' })}
+          text={COLOR_MATCH_TEXT}
+        />
+      </Section>
 
       <Separator />
 
@@ -193,7 +212,7 @@ function LookTab() {
       </Section>
 
       <Section title="Sound" level={3} icon={<Icon name="notifications" />}>
-        <SoundSettings value={sound} onChange={changeSound} />
+        <SoundSettings pack={look.soundPack} value={sound} onChange={changeSound} />
       </Section>
     </Column>
   );
@@ -201,7 +220,7 @@ function LookTab() {
 
 function ControlsTab() {
   const notify = useNotify();
-  const [busy, setBusy] = useState(false);
+  const [endpoint, setEndpoint] = useState('api.suite.local/v1');
   const [checked, setChecked] = useState(true);
   const [enabled, setEnabled] = useState(true);
   const [volume, setVolume] = useState(60);
@@ -216,32 +235,23 @@ function ControlsTab() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const busyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (busyTimer.current !== null) clearTimeout(busyTimer.current); }, []);
 
   return (
     <Column gap="xl" width="page">
       <Section title="Buttons, menus and overlays" level={3} icon={<Icon name="sliders" />}>
         <Cluster>
-          <Button onClick={() => notify('Primary action ran.')}>Primary action</Button>
-          <Button variant="secondary" onClick={() => notify('Secondary action ran.')}>Secondary</Button>
+          <Button onAction={() => notify('Primary action ran.')}>Primary action</Button>
+          <Button variant="secondary" onAction={() => notify('Secondary action ran.')}>Secondary</Button>
           <Button
             variant="outline"
-            loading={busy}
             loadingText="Saving…"
-            onClick={() => {
-              if (busyTimer.current !== null) clearTimeout(busyTimer.current);
-              setBusy(true);
-              busyTimer.current = setTimeout(() => {
-                busyTimer.current = null;
-                setBusy(false);
-              }, 700);
-            }}
+            confirmText="Saved"
+            onAction={() => new Promise<void>((resolve) => setTimeout(resolve, 700))}
           >
-            Async busy
+            Save draft
           </Button>
-          <Button variant="ghost" onClick={() => notify('Ghost action ran.')}>Ghost</Button>
-          <CopyButton value="npx imago-check && npx sigrid-check" showLabel />
+          <Button variant="ghost" onAction={() => notify('Ghost action ran.')}>Ghost</Button>
+          <CopyButton value="npx imago-check && npx sigrid-audit" showLabel />
           <Tooltip label="Quick hint" shortcut="Ctrl K">
             <Button variant="outline" size="icon" aria-label="Show hint">
               <Icon name="info" />
@@ -277,8 +287,8 @@ function ControlsTab() {
             </PopoverContent>
           </Popover>
 
-          <Button variant="outline" onClick={() => setDialogOpen(true)}>Open dialog</Button>
-          <Button variant="outline" onClick={() => setConfirmOpen(true)}>Destructive confirm</Button>
+          <Button variant="outline" onAction={() => setDialogOpen(true)}>Open dialog</Button>
+          <Button variant="outline" onAction={() => setConfirmOpen(true)}>Destructive confirm</Button>
 
           <Sheet open={sheetOpen} onOpenChange={(open) => setSheetOpen(open)}>
             <SheetTrigger asChild>
@@ -293,7 +303,7 @@ function ControlsTab() {
                 <Text>Press Escape or click outside to close.</Text>
               </Column>
               <SheetFooter>
-                <Button variant="outline" onClick={() => setSheetOpen(false)}>Close</Button>
+                <Button variant="outline" onAction={() => setSheetOpen(false)}>Close</Button>
               </SheetFooter>
             </SheetContent>
           </Sheet>
@@ -306,9 +316,9 @@ function ControlsTab() {
         <Grid min="md" gap="lg">
           <FormField label="Command endpoint" help="Uses InputGroup with prefix and trailing icon button.">
             <InputGroup
-              defaultValue="api.suite.local/v1"
+              value={endpoint} onChange={(event) => setEndpoint(event.target.value)}
               start={<InputGroupText>https://</InputGroupText>}
-              end={<InputGroupButton label="Copy endpoint" icon={<Icon name="copy" />} onClick={() => notify('Copied endpoint.')} />}
+              end={<CopyButton label="Copy endpoint" value={`https://${endpoint}`} />}
             />
           </FormField>
 
@@ -406,7 +416,7 @@ function ControlsTab() {
         onOpenChange={setDialogOpen}
         title="Sigrid dialog"
         description="Modal overlay with trapped focus and Escape dismissal."
-        footer={<Button variant="outline" onClick={() => setDialogOpen(false)}>Close</Button>}
+        footer={<Button variant="outline" onAction={() => setDialogOpen(false)}>Close</Button>}
       >
         <Text>Use dialogs for focused choices and ConfirmDialog for irreversible deletion.</Text>
       </Dialog>
@@ -427,7 +437,20 @@ function ControlsTab() {
   );
 }
 
+const LAYERS = [
+  { layer: 'Design system', package: '@acaprino/sigrid', role: 'Components, themes and interactions' },
+  { layer: 'Base shell', package: '@acaprino/imago', role: 'Window, frame, notices and undo' },
+  { layer: 'Application', package: 'App', role: 'Screens, data and commands' },
+];
+const COLUMNS: DataColumn<typeof LAYERS[number]>[] = [
+  { id: 'layer', header: 'Layer', cell: (row) => row.layer, sortValue: (row) => row.layer, hideable: false },
+  { id: 'package', header: 'Package', cell: (row) => row.package, sortValue: (row) => row.package },
+  { id: 'role', header: 'Responsibility', cell: (row) => row.role },
+];
+
 function LayoutsTab() {
+  const look = useLook();
+  const [hidden, setHidden] = useState<string[]>([]);
   const notify = useNotify();
   const [step, setStep] = useState(1);
   const [pane, setPane] = useState<'start' | 'end'>('start');
@@ -455,11 +478,11 @@ function LayoutsTab() {
             caption="Gesture-only, < 250 ms"
           />
           <Cell span={2}>
-            <Card pad="md" gap="md">
-              <Split>
-                <Heading level={4} size="card">Live telemetry</Heading>
-                <AvatarGroup items={TEAM} max={3} label="Suite contributors" />
-              </Split>
+            <Card
+              title="Build progress" level={4} description="Show weekly activity"
+              end={<AvatarGroup items={TEAM} max={3} label="Suite contributors" />}
+              expandable={<Sparkline values={SPARK_VALUES} label="Weekly activity" area highlightLast />}
+            >
               <Cluster gap="lg">
                 <ProgressRing value={78} aria-label="Build progress" showValue />
                 <Column fill gap="sm">
@@ -468,7 +491,6 @@ function LayoutsTab() {
                   <LevelMeter levels={[0.3, 0.7, 0.5, 0.9, 0.4, 0.6]} label="Activity meter" />
                 </Column>
               </Cluster>
-              <Sparkline values={SPARK_VALUES} label="Weekly activity" area highlightLast />
             </Card>
           </Cell>
         </Grid>
@@ -490,14 +512,14 @@ function LayoutsTab() {
               <Column pad="md" gap="sm">
                 <Text variant="strong">Start pane</Text>
                 <Text variant="soft">Drag the hairline divider or use arrow keys to resize.</Text>
-                <Button variant="outline" size="sm" onClick={() => setPane('end')}>Show end</Button>
+                <Button variant="outline" size="sm" onAction={() => setPane('end')}>Show end</Button>
               </Column>
             }
           >
             <Column pad="md" gap="sm">
               <Text variant="strong">End pane</Text>
               <Text variant="soft">On narrow viewports SplitPane automatically collapses to one pane at a time.</Text>
-              <Button variant="outline" size="sm" onClick={() => setPane('start')}>Show start</Button>
+              <Button variant="outline" size="sm" onAction={() => setPane('start')}>Show start</Button>
             </Column>
           </SplitPane>
         </Column>
@@ -515,10 +537,10 @@ function LayoutsTab() {
           <FocusCard
             eyebrow="Recommended flow"
             title="Start from AppWindow, add only Sigrid parts"
-            subtitle="Never write a class or stylesheet; let imago-check and sigrid-check verify every screen."
+            subtitle="Never write a class or stylesheet; let imago-check and sigrid-audit verify every screen."
             badge="ADHD-first"
             actions={[
-              { id: 'copy', label: 'Run check', icon: <Icon name="check" />, primary: true, onClick: () => notify('Run: npx imago-check && npx sigrid-check') },
+              { id: 'copy', label: 'Run check', icon: <Icon name="check" />, primary: true, onClick: () => notify('Run: npx imago-check && npx sigrid-audit') },
             ]}
           />
         </ContentSplit>
@@ -559,39 +581,20 @@ function LayoutsTab() {
         <Disclosure label="Advanced details (R13)" summary="Hidden until opened">
           <DescriptionList
             items={[
-              { name: 'Font', value: 'System UI (Segoe UI on Windows)' },
-              { name: 'Grid', value: '4px spacing scale, compact 32px controls' },
+              { name: 'Theme', value: look.preset ? themePresetById(look.preset).label : 'Imago' },
+              { name: 'Colour harmony', value: look.theme.harmony },
               { name: 'Shortcuts', value: 'Ctrl+K palette · F6 regions · Z undo' },
             ]}
           />
         </Disclosure>
 
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Layer</TableHead>
-              <TableHead>Package</TableHead>
-              <TableHead>Responsibility</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow>
-              <TableCell>Design system</TableCell>
-              <TableCell>@acaprino/sigrid</TableCell>
-              <TableCell>Components, theme engine, interaction bridge</TableCell>
-            </TableRow>
-            <TableRow current>
-              <TableCell>Base shell</TableCell>
-              <TableCell>@acaprino/imago</TableCell>
-              <TableCell>Window, frame, notices, R12 Z undo</TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell>Application</TableCell>
-              <TableCell>App</TableCell>
-              <TableCell>Screens, domain state, useCommand</TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
+        <Split>
+          <Heading level={4} size="card">Suite layers</Heading>
+          <DataTableColumnsMenu columns={COLUMNS} hidden={hidden} onHiddenChange={setHidden}>
+            <Button size="sm" variant="outline">Columns</Button>
+          </DataTableColumnsMenu>
+        </Split>
+        <DataTable aria-label="Suite layers" rows={LAYERS} columns={COLUMNS} rowId={(row) => row.layer} hiddenColumns={hidden} />
       </Section>
     </Column>
   );
@@ -664,18 +667,11 @@ function EventsTab() {
     },
   });
 
-  const validateTag = () => {
-    const trimmed = tagValue.trim();
-    if (!trimmed) {
-      setTagError('Enter a tag before validating.');
-      return;
-    }
-    if (samples.includes(trimmed)) {
-      setTagError('That tag is already in the list.');
-      return;
-    }
+  const tag = tagValue.trim();
+  const error = !tag ? 'Enter a tag before validating.' : samples.includes(tag) ? 'That tag is already in the list.' : undefined;
+  const addTag = () => {
     setTagError(undefined);
-    setSamples((now) => [trimmed, ...now]);
+    setSamples((now) => [tag, ...now]);
     setTagValue('');
   };
 
@@ -717,13 +713,13 @@ function EventsTab() {
         </Cluster>
         <Cluster>
           <Text variant="soft">Cue hits:</Text>
-          <Count value={cueHits} cue="studio-archive" rolling reserve label="cue hits" />
+          <Count value={cueHits} cue="studio-archive" interpolate showZero label="cue hits" />
         </Cluster>
       </Split>
 
       <Checkbox checked={undoFails} onCheckedChange={(next) => setUndoFails(next === true)} label="Fail the next undo of an archived sample once" />
 
-      <Section title="Pending samples" level={3} end={<Count value={samples.length} rolling reserve label="samples" />}>
+      <Section title="Pending samples" level={3} end={<Count value={samples.length} showZero label={(n) => n === 1 ? 'sample' : 'samples'} />}>
         {samples.length === 0 ? (
           <Note tone="success" title="All samples archived">Press Z or click Undo in the notice to restore them in reverse order.</Note>
         ) : (
@@ -752,7 +748,8 @@ function EventsTab() {
             />
           </FormField>
           <Cluster>
-            <Button variant="outline" size="sm" onClick={validateTag}>
+            {/* FormField emits a rejection. Only a valid tag runs the action and commits. */}
+            <Button variant="outline" size="sm" {...(error ? { onClick: () => setTagError(error) } : { onAction: addTag })}>
               <Icon name="check" />
               Validate tag
             </Button>
@@ -785,16 +782,17 @@ function EventsTab() {
 }
 
 export function Studio() {
+  const compact = useMedia('(width < 450px)');
   const [tab, setTab] = useState<StudioTab>('look');
   return (
-    <Panel title="UI Studio" subtitle="Live color engine, controls, layouts and interaction bridge">
+    <Panel title="UI Studio" subtitle={compact ? tab : 'Themes, controls, layouts and interaction events'}>
       <Column pad="md" gap="md">
         <Tabs value={tab} onValueChange={(next) => setTab(next as StudioTab)}>
           <TabsList aria-label="Studio sections" scroll>
-            <TabsTrigger value="look">Look</TabsTrigger>
-            <TabsTrigger value="controls">Controls</TabsTrigger>
-            <TabsTrigger value="layouts">Layouts</TabsTrigger>
-            <TabsTrigger value="events">Events</TabsTrigger>
+            <TabsTrigger value="look" aria-label="Look" title="Look">{compact ? <Icon name="colors" /> : 'Look'}</TabsTrigger>
+            <TabsTrigger value="controls" aria-label="Controls" title="Controls">{compact ? <Icon name="sliders" /> : 'Controls'}</TabsTrigger>
+            <TabsTrigger value="layouts" aria-label="Layouts" title="Layouts">{compact ? <Icon name="layout" /> : 'Layouts'}</TabsTrigger>
+            <TabsTrigger value="events" aria-label="Events" title="Events">{compact ? <Icon name="activity" /> : 'Events'}</TabsTrigger>
           </TabsList>
           <TabsContent value="look">
             <LookTab />

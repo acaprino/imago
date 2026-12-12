@@ -10,7 +10,7 @@ function Failed({ error, retry }: { error: unknown; retry: () => void }) {
   const { words } = useShell();
   return (
     <Column pad="lg">
-      <Note tone="error" title={words.screenFailed} actions={<Button variant="outline" onClick={retry}><Icon name="refresh" />{words.retry}</Button>}>
+      <Note tone="error" title={words.screenFailed} actions={<Button variant="outline" onAction={retry}><Icon name="refresh" />{words.retry}</Button>}>
         <Text pre data-selectable="">{error instanceof Error ? error.message : String(error)}</Text>
       </Note>
     </Column>

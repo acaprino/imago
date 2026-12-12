@@ -1,6 +1,6 @@
 // What makes an app of the suite that app: its name, its one colour, its words and where it keeps the person's choices.
-import type { ThemeDef, WordsOverride } from '@acaprino/sigrid';
-import { shellTheme } from './preset.js';
+import type { ColorHarmony, ThemeDef, ThemePresetId, TonePreset, WordsOverride } from '@acaprino/sigrid';
+import { checkAppearance, shellTheme } from './preset.js';
 import type { ShellWords } from './words.js';
 
 export interface AppDefinition {
@@ -15,10 +15,15 @@ export interface AppDefinition {
   lang: string;
   /** Its one colour, as `#rrggbb`. It gives the app its hue; the theme is the suite's, light and dark. */
   accent: string;
+  /** A Sigrid preset applied inside Imago's frame. Omit for the suite's system font and slate ground. */
+  preset?: ThemePresetId;
+  /** Override the preset's colour-wheel harmony or vividness without changing the app's brand. */
+  harmony?: ColorHarmony;
+  tone?: TonePreset;
   /**
    * Its colour of attention: the second colour, for what asks for attention now and is neither the action nor a status
    * (what is not read yet, what is due today). Sigrid's engine works it out from the accent by its place on the colour
-   * wheel and holds its contrast. The spot is complementary by default. `quiet` uses the analogous spot. `balanced` and
+   * wheel and holds its contrast. The spot follows the preset's harmony by default. `quiet` uses the analogous spot. `balanced` and
    * `loud` use the complementary spot. Pass `#rrggbb` to choose a colour, or `none` to use one colour.
    */
   spot?: 'quiet' | 'balanced' | 'loud' | 'none' | (string & {});
@@ -55,8 +60,7 @@ export interface App extends AppDefinition {
 
 /** The definition of an app, checked, with its theme. */
 export function defineApp(app: AppDefinition): App {
-  if (!/^#[0-9a-f]{6}$/i.test(app.accent)) throw new Error(`the accent of ${app.id} is ${app.accent}, not a colour as #rrggbb`);
-  if (app.spot !== undefined && !/^(quiet|balanced|loud|none|#[0-9a-f]{6})$/i.test(app.spot)) throw new Error(`the spot of ${app.id} is ${app.spot}, not quiet, balanced, loud, none or a colour as #rrggbb`);
+  checkAppearance(app);
   if (app.ownKeysIn !== undefined && !app.ownKeysIn.trim()) throw new Error(`ownKeysIn of ${app.id} is empty: give a selector, or leave it out`);
   const storage = { ...app.storage, motion: app.storage.motion ?? `${app.id}.motion`, sound: app.storage.sound ?? `${app.id}.sound` };
   return { ...app, storage, theme: shellTheme(app) };
