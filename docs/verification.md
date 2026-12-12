@@ -22,6 +22,14 @@ The historical Windows measurements below predate this change.
 | Interactions | Tests cover keyboard focus, a real clipboard write, pending and completed actions, validation, undo, table sorting and column visibility. The Android simulation checks one haptic for a committed action and a visible exit prompt even when ordinary notices are kept. |
 | Window | The Rust background constants had drifted from the default sidebar ground. A package test compares both schemes against Sigrid. The secondary page now has its own icon and uses the clear material. The main window keeps ownership of desktop commands. |
 
+A separate visual pass covered the four UI Studio tabs with the suite default and five presets, in light and dark,
+at 340 px with touch and at 1440 px with a mouse. Across those 96 combinations the page audit reported no new findings,
+no button or field extended past the viewport and no empty icon marker appeared. The three optional icon chunks
+totalled about 72 kB compressed in the demo build and were absent from the default startup requests.
+
+The window job changes progress every 300 ms. The test samples the visible 50% value on animation frames because
+a longer polling interval can miss it. It also checks the initial and final taskbar calls and serial delivery.
+
 For a native release, check the first frame and resize edges in both schemes, acrylic over a bright and dark background,
 Snap Layouts and recovery after WebView2 restarts. Confirm system bars, vibration and Back on an Android device in a mobile
 host with the required permissions. The browser checks establish the calls and arguments only.

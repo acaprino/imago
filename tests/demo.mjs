@@ -916,7 +916,8 @@ try {
 
     assert.deepEqual(await calls('plugin:imago-shell|chrome'), [], 'the window has its own title until the app says another');
     await page.getByRole('button', { name: 'Check all' }).click();
-    await page.locator('[role="progressbar"][aria-valuenow="50"]').waitFor();
+    // Each progress value lasts only 300 ms. A locator's polling interval can skip the halfway point.
+    await page.waitForFunction(() => document.querySelector('[role="progressbar"][aria-valuenow="50"]')?.checkVisibility());
     await shot(page, 'window-job');
     await page.getByText('All items are checked.').waitFor({ timeout: 15000 });
     await page.waitForFunction(() => window.calls.filter(([name]) => name === 'plugin:imago-shell|chrome').at(-1)[1].progress === null);
