@@ -1416,6 +1416,80 @@ try {
     await shot(page, 'italian');
   });
 
+  // The components gallery (examples/demo/src/gallery): every component of Sigrid's catalogue is drawn there, in the window of
+  // the shell, or named under "Not drawn here" with the reason. Over each block a turn of the wheel scrolls something
+  // wherever a box around the pointer still has room: the box itself when it has more to show, else the page. Chromium
+  // (and WebView2) stops the wheel at a box with `overscroll-behavior: contain` even when it has nothing to scroll, and
+  // that froze Muro's Sync page over its table (2026-12-12). A block that keeps the wheel on purpose says why, and is left out.
+  const catalogue = JSON.parse(readFileSync(join(root, 'node_modules', '@acaprino', 'sigrid', 'agents', 'catalog.json'), 'utf8'));
+  const components = [...new Set(catalogue.entries.flatMap(({ files }) => files.flatMap((file) => (file.components ?? []).map(({ name }) => name))))];
+  for (const [width, chosen] of [[1440, 'dark'], [390, 'light']]) {
+    await onPage(`the components gallery: every component, and the wheel scrolls over each, at ${width}, ${chosen}`, { width, scheme: chosen }, async (page) => {
+      await page.keyboard.press('Control+Shift+G');
+      const main = page.locator('[data-slot="app-shell-content"]');
+      await main.getByRole('heading', { name: 'Components', level: 1 }).waitFor();
+      // The gallery's own sections, not the regions drawn inside a block (a ScrollArea is one too).
+      const gallery = main.getByRole('heading', { name: 'Components', level: 1 }).locator('xpath=../..');
+      const blocks = gallery.locator(':scope > section').filter({ hasNot: page.getByRole('heading', { name: 'Not drawn here' }) });
+      const told = new Set();
+      const notDrawn = await main.getByRole('region', { name: 'Not drawn here' }).getByRole('listitem').allTextContents();
+      for (const line of notDrawn) told.add(line.split(':')[0].trim());
+      const traps = [];
+      const count = await blocks.count();
+      assert.ok(count > 20, `the gallery draws ${count} blocks`);
+      for (let index = 0; index < count; index++) {
+        const block = blocks.nth(index);
+        const title = await block.locator(':scope > div h2').first().textContent();
+        const [names, owns] = await block.locator('p').evaluateAll((notes) => [notes[0]?.textContent ?? '', notes.some((note) => note.textContent.startsWith('Keeps the wheel:'))]);
+        for (const name of names.split(' · ')) told.add(name.trim());
+        if (owns) continue;
+        await block.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+        const box = await block.boundingBox();
+        const view = page.viewportSize();
+        const top = Math.max(box.y, 0), bottom = Math.min(box.y + box.height, view.height);
+        for (const fy of [0.2, 0.5, 0.8]) for (const fx of [0.25, 0.5, 0.75]) {
+          const x = Math.round(box.x + box.width * fx), y = Math.round(top + (bottom - top) * fy);
+          if (bottom - top < 8) continue;
+          // Which way some box around the point still has room, and what was under the pointer.
+          const at = await page.evaluate(([x, y]) => {
+            const under = document.elementFromPoint(x, y);
+            if (!under || under.closest('[role="dialog"], [data-slot="toolbar"], [data-slot="title-bar"], [data-slot="app-shell-status"], [data-slot="app-shell-actions"]')) return null;
+            // The way a turn can go: the way the first box that keeps the wheel and has more than it shows still has room
+            // (at its end it keeps the wheel on purpose, `overscroll-held`), else the way any box around the point has room.
+            let down = false, up = false;
+            for (let element = under; element; element = element.parentElement) {
+              const style = getComputedStyle(element);
+              if (!/auto|scroll/.test(style.overflowY)) continue;
+              const below = element.scrollHeight - element.clientHeight - element.scrollTop > 2, above = element.scrollTop > 2;
+              if (style.overscrollBehaviorY !== 'auto' && element.scrollHeight > element.clientHeight + 1) {
+                down ||= below;
+                up ||= !below && above;
+                break;
+              }
+              down ||= below;
+              up ||= above;
+            }
+            window.scrolled = 0;
+            if (!window.counting) { window.counting = true; document.addEventListener('scroll', () => { window.scrolled++; }, true); }
+            const name = (element) => element.tagName.toLowerCase() + (element.dataset.slot ? `[data-slot=${element.dataset.slot}]` : '');
+            const path = [];
+            for (let element = under, step = 0; element && step < 5; element = element.parentElement, step++) path.push(name(element));
+            return { delta: down ? 90 : up ? -90 : 0, path: path.join(' < ') };
+          }, [x, y]);
+          if (!at || at.delta === 0) continue;
+          await page.mouse.move(x, y);
+          await page.mouse.wheel(0, at.delta);
+          await page.waitForTimeout(80);
+          if (await page.evaluate(() => window.scrolled) === 0) traps.push(`${title}: ${at.path}`);
+          await block.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+        }
+      }
+      const missing = components.filter((name) => !told.has(name));
+      assert.deepEqual(missing, [], 'every component of the catalogue is drawn in the gallery or named under "Not drawn here"');
+      assert.deepEqual([...new Set(traps)], [], 'over these the wheel scrolled nothing');
+    });
+  }
+
   // For the eye: the top of Xiox, as Imago drew it on 2026-11-20 (tests/xiox), over the top of the demo, at twice its size.
   const tops = [];
   for (const chosen of ['dark', 'light']) {

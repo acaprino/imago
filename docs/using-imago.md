@@ -144,6 +144,13 @@ UI Studio in the demo (**Ctrl+Shift+U**) pairs `ThemeGallery` with `ColorMatch`.
 sample accent. To keep the app's own colour, pass just the preset ID to `look.set`. Use the shell's hooks for window
 settings. `imago-check` flags a second frame, providers or controllers in app code.
 
+The demo's **Components** view (**Ctrl+Shift+G**) draws every component of Sigrid's catalogue inside the shell's window,
+each in a section of its own, and names under "Not drawn here" the few it leaves out, with the reason (a provider, a
+part of the frame the window already draws). `tests/demo.mjs` checks both: every name of the installed catalogue is in
+one of the two lists, and over each section a turn of the wheel scrolls something wherever a box around the pointer
+still has room. A box with more than it shows may keep the wheel at its end; a box with nothing to scroll may not. A new
+component in Sigrid makes that test fail until the gallery draws it.
+
 ### Commands and native feedback
 
 Define commands with Sigrid's `useCommand` and bind a `Button` through `command` or `onAction`. Return an asynchronous
