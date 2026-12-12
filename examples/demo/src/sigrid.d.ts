@@ -7,6 +7,7 @@ declare module '@acaprino/sigrid' {
     'demo.check': true;
     'demo.close': true;
     'demo.failure': true;
+    'demo.gallery': true;
     'demo.mend': true;
     'demo.new': true;
     'demo.studio': true;

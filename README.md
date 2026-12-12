@@ -36,7 +36,7 @@ npm run demo:serve
 
 Open [the demo at 127.0.0.1:1420](http://127.0.0.1:1420). The **Items** view opens inside `AppWindow`. Press **Ctrl+K** to open the palette or choose **New item** to try a command from the UI.
 
-Imago 0.0.7 uses Sigrid 0.0.34. Press **Ctrl+Shift+U** to open UI Studio. Try the five preset themes, adjust the accent, harmony and tone, then choose **Reset look** to restore the suite defaults. The other tabs demonstrate controls, responsive layouts and undoable actions. [Appearance and settings](docs/using-imago.md#appearance-and-settings)
+Imago 0.0.7 uses Sigrid 0.0.34. Press **Ctrl+Shift+U** to open UI Studio. Try the five preset themes, adjust the accent, harmony and tone, then choose **Reset look** to restore the suite defaults. The other tabs demonstrate controls, responsive layouts and undoable actions. [Appearance and settings](docs/using-imago.md#appearance-and-settings) Press **Ctrl+Shift+G** for the Components view: every component of Sigrid in the window of the shell.
 
 <details>
 <summary><strong>Try the native Windows 11 window</strong></summary>

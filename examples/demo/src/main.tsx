@@ -9,6 +9,7 @@ import '@acaprino/sigrid/styles.css';
 import { DAILY_CHECK_INTERVAL, EMPTY_DRAFT, KINDS, STATES, keepDemoData, readDemoData, type Item, type Kind, type State } from './items';
 import { Broken, Form, ItemDetails, Items, mend, Words } from './screens';
 import { Studio } from './studio';
+import { Gallery } from './gallery';
 
 const DEMO = defineApp({
   id: 'imago-demo',
@@ -23,11 +24,11 @@ const DEMO = defineApp({
   keepNotices: new URLSearchParams(location.search).has('kept'),
 });
 
-type View = 'items' | 'new' | 'notices' | 'broken' | 'window' | 'studio';
+type View = 'items' | 'new' | 'notices' | 'broken' | 'window' | 'studio' | 'gallery';
 type CheckJob = { ids: ReadonlySet<string>; daily: boolean; progress: number };
 
 const VIEW_LABELS: Record<View, string> = {
-  items: 'Items', new: 'New item', notices: 'Notices', broken: 'Failure', window: 'Window', studio: 'UI Studio',
+  items: 'Items', new: 'New item', notices: 'Notices', broken: 'Failure', window: 'Window', studio: 'UI Studio', gallery: 'Components',
 };
 const VIEWS: readonly AppView<View>[] = [
   { id: 'items', label: VIEW_LABELS.items, command: 'Go to Items', icon: 'layers' },
@@ -153,6 +154,7 @@ function Demo() {
   useCommand({ id: 'demo.close', label: 'Close the details', group: 'Items', keys: 'Escape', icon: <Icon name="close" />, when: chosen !== null, run: () => setChosenId(null) });
   useCommand({ id: 'demo.failure', label: 'Go to Failure', group: 'Demo tools', icon: <Icon name="alert" />, checked: view === 'broken', run: () => openView('broken') });
   useCommand({ id: 'demo.window', label: 'Go to Window', group: 'Demo tools', icon: <Icon name="windowMaximize" />, checked: view === 'window', run: () => openView('window') });
+  useCommand({ id: 'demo.gallery', label: 'Open the components', group: 'Views', keys: 'Ctrl+Shift+G', icon: <Icon name="layers" />, checked: view === 'gallery', run: () => openView('gallery') });
   useCommand({ id: 'demo.studio', label: 'Open UI Studio', group: 'Views', keys: 'Ctrl+Shift+U', icon: <Icon name="colors" />, checked: view === 'studio', run: () => go('studio') });
   useCommand({
     id: 'demo.mend', label: 'Mend the screen', group: 'Views', when: view === 'broken',
@@ -188,6 +190,7 @@ function Demo() {
           <Separator />
           <SidebarGroup>
             <NavItem icon={<Icon name="colors" />} current={view === 'studio'} onClick={() => { sidebar.onOpenChange(false); go('studio'); }}>UI Studio</NavItem>
+            <NavItem icon={<Icon name="layers" />} current={view === 'gallery'} onClick={() => { sidebar.onOpenChange(false); openView('gallery'); }}>Components</NavItem>
           </SidebarGroup>
         </Sidebar>
       )}
@@ -223,6 +226,7 @@ function Demo() {
       {(view === 'notices' || view === 'window') && <Words view={view} />}
       {view === 'broken' && <Broken />}
       {view === 'studio' && <Studio />}
+      {view === 'gallery' && <Gallery />}
     </AppWindow>
   );
 }
