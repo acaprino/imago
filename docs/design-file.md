@@ -35,11 +35,18 @@ The app calls, each once: `defineApp`, `startApp`, `AppWindow`. Inside: `useNoti
 `useMotionChoice`, `useSoundChoice`, `useFocusKept`, `focusContent`, and `ScreenBoundary` round a part that may fail.
 [using-imago.md](using-imago.md), section 3, has them.
 
-- An app does not write what the shell draws or wires once for the whole window: `AppShell`, `TitleBar`, `WindowControls`, `CommandPalette`, `CommandsProvider`,
-  `InteractionProvider`, `useInteractionUndo`, `Toasts`, `useSchemeCommands`, what keeps and plays the person's motion and
-  sound (`applyKeptMotion`, `useKeptMotion`, `useMotionCommands`, `InteractionSound`, `useKeptSound`), and the native Tauri
-  host, Back and mobile haptics hooks (`useNativeHost`, `useBackNavigation`, `useHaptics`, `useTauriNative`, `TauriNative`) are
-  the shell's (rule `shell-import`). It writes its own `Sidebar`, `Inspector`, `Panel` and commands (`useCommand`).
+The `shell-import` rule keeps one owner for each window-wide component or controller.
+
+- `AppWindow` owns the frame (`AppShell`, `ThemeShell` and `FrameShell` are all frame entry points), `TitleBar`, `WindowControls`,
+  `CommandPalette`, `useWindowControls` and `useSnapLayouts`.
+- `startApp` owns `CommandsProvider`, `InteractionProvider`, `useInteractionUndo`, `Toasts`, `useDesktopGuard` and `useZoom`.
+  Use `useNotify` for notices and `useWindow` for zoom.
+- The shell applies the theme once (`applyThemePreset`, `applyKeptScheme`, `useSchemeCommands`, `IconProvider`), owns motion
+  (`MotionProvider`, `applyKeptMotion`, `useKeptMotion`, `useMotionCommands`) and plays sounds (`InteractionSound`, `useKeptSound`).
+  Apps offer settings through `useLook`, `useMotionChoice` and `useSoundChoice`.
+- The shell handles native integration through `TauriNative`, including `useTauriNative`, `useNativeHost`, `useBackNavigation`,
+  `useHaptics` and `useWindowTheme`. A second listener can act twice on one gesture.
+- Apps compose their own `Sidebar`, `Inspector`, `Panel`, theme previews, settings and commands (`useCommand`).
 
 ## Principles and philosophy (for developers and coding agents)
 
@@ -105,63 +112,37 @@ consistent and visceral suite apps without inventing glue code or custom styles:
 
 ## The look
 
-Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the repository). Sigrid's defaults are not touched.
+The default is the suite's Xiox appearance. `ts/preset.ts` extends Sigrid's Dreamdiver with the system font, inherited
+headings and a slate ground. Giving the ground explicitly asks Sigrid to generate both surface ladders, including the
+glass levels. The title bar and sidebar sit on the ground, with a single sheet above it. The system face on Windows is
+Segoe UI. The default loads no font files or optional icon packs.
 
-- An app gives one colour. It is its hue: Sigrid's engine makes the whole theme from it (`colorTheme` with `accentAt: 'scheme'`):
-  the accent is that hue where each scheme reads it best, one for dark and one for light, the grays take the hue of the suite's
-  slate ground, and every contrast is held. Imago computes no colour of its own. An app writes no other colour, size, radius or
-  space. While the app runs `useLook` changes the colour and the whole window follows (a preview, a page of the look, the demo).
-- A second colour, the spot, marks what asks for attention now, such as unread items or a due date. Sigrid derives it from
-  the accent using complementary harmony and holds its contrast in both schemes. An app can choose `quiet` for an
-  analogous spot. `balanced` and `loud` use a complementary spot. Set `spot` to `#rrggbb` for a custom colour or to `none`
-  for one colour.
-- Two planes: the ground, which carries the title bar and the sidebar, and one sheet laid on it.
-
-| | Dark | Light |
-|---|---|---|
-| Ground | `#12161E` | `#F6F7F9` |
-| Sheet | `#1A202C` | `#FFFFFF` |
-| Raised | `#232834` | `#FFFFFF` |
-| Hairline | `#2A3240` | `#E3E6EA` |
-| Text | `#E8ECF3` | `#111827` |
-| Muted text | `#9AA5B8` | `#5B6472` |
-| Border of a control | `#8791A6` | `#767E8B` |
-| Daodan | `#6ED0FF` | `#006398` |
-| Xiox | `#F2B966` | `#844C00` |
-| Muro | `#68DDB8` | `#00714F` |
-| Shinatama | `#FFA3C8` | `#90355E` |
-| Mukade | `#D0B2FF` | `#674698` |
-
-- The corners are 4, 6 and 10; the density is compact (controls and rows of 32, 44 with a finger); keys are drawn as caps; fields
-  and outline buttons keep Sigrid's light border, never the strong one (calm first: a border on every control competes with
-  the one thing to look at; the owner, 2026-12-07); the tone is Balanced, so the accents are the colours above.
-- The chosen view of the bar and the chosen item of a segment are marked by their weight, 700 beside 500, and by the accent: a line
-  under the view, clear of the sheet, the fill and the border of the item. The status strip is 40 tall and
-  its text is that of the body. Commands is quiet: a hairline and muted text.
-- The font is the system's, Segoe UI on Windows: no font is loaded. An app sets none.
-- Until the person chooses, the whole app uses Sigrid's Calm motion preset with Fluent curves at 90% of Sigrid's durations.
-  The person may turn motion off or take another of Sigrid's presets, from the palette or the app's settings, and the choice
-  is kept. The line of the chosen view grows from its middle. A person who asked the system for less motion sees none,
-  whatever is kept. Presses take effect immediately. Sound is off until the person turns it on.
-- Dark until the person chooses. Light, dark and the system's look are the same three commands of the palette in every app, and
-  the title bar has one switch for them, before «Commands», in a window and in a browser: an icon, the sun in dark and the moon in
-  light, whose name and hint say what a press does («Switch to light», «Switch to dark», the app's words). A press draws the
-  other scheme of the one drawn now, as the palette's command of it does: chosen and kept, also when the choice was the system's.
-  No app draws another. The choice is kept under the app's own storage key, and is on the page before the first paint.
-- A state is a `Badge` with a `tone` and a word. Surfaces are opaque, until the person chooses glass.
-- Glass is the person's choice, in a window of its own only: Windows' acrylic behind the page. It is off until the app says
-  otherwise in its program (`Options::glass` of the crate), or the person chooses it: «Glass» (the app's word) is a command of
-  the look, checked when it is on, beside light, dark and the system's look, and an app's settings may set it too with
-  `useGlass` and a `Switch`. The window keeps the choice, and the next start is glass, or not, from its first frame. Turning it
-  on or off changes the window at once, with no reload. The page is then drawn with Sigrid's material `glass`, at the levels
-  of the suite (`Surfaces.glass` of the preset, those of 0.4.1): the ground `#0C111D` at 80%, the sheet `#1A202C` at 94% and
-  what floats `#242935` at 96% in dark; `#F6F7F9` at 88%, `#FFFFFF` at 95% and at 97% in light. A browser has no glass: the command is not there, and nothing is sent.
-- The contrasts below are those of the opaque surfaces. Over the acrylic they are Sigrid's to keep, and Windows draws the
-  acrylic as a plain colour where it drops it (an inactive window, battery saver, transparency off, high contrast).
-- Every text has 4.5:1 on what it lies on, and every part of a control 3:1, for any one colour in both schemes: Sigrid's
-  engine holds it, and Sigrid's `test/contrast.test.ts` proves it for the five apps' colours and a turn of the wheel.
-- An app of the suite writes no class, no style and no stylesheet. `sigrid-check` with its rule `own-class` is clean on its
-  sources, on Imago's `ts/` and on the demo; `sigrid-audit` runs it with Sigrid's other checks of the sources.
+- The app gives one accent as `#rrggbb`. Sigrid resolves it for each scheme, generates the surfaces and maintains contrast.
+  `themeSpec` gives consumers the resolved `ThemeDef`. The complete preset drives the window, including its type,
+  density, region tints, icon pack, sound pack and motion. The startup path and live updates use the same preset.
+- A spot marks something that needs attention, such as a due date. It follows the preset's harmony by default.
+  `quiet` uses an analogous spot, `balanced` and `loud` use a complementary spot. An app can supply a colour or `none`.
+  A state has a `Badge` with a tone and a word.
+- The defaults are Balanced tone, compact density, boxed keys, divider borders, 4/6/10 px corners and bold tabs.
+  Controls are 32 px high on desktop. Touch layouts use Sigrid's larger targets. A plain text tab label reserves
+  room for its bold weight even when another view is active. The status strip is 40 px high.
+- Apps can choose Dreamdiver, Neo-Tokyo, Margin, Kinetic or Ashfall. Each keeps the Imago sheet, navigation, shortcuts
+  and app identity. Ashfall's quiet chrome in Sigrid 0.0.34 uses 3 px corners on checkboxes and segmented controls
+  and 4 px on navigation. Its small radius in Imago matches the smallest of those controls. Larger corners stay as defined.
+- Use `useLook` for a live preview. The app supplies its initial appearance in `defineApp`. Reset restores those choices
+  for this window. Scheme, glass, motion and sound have independent storage and survive a visual reset.
+- The default motion is Calm with Fluent curves at 90% duration. The palette and settings share one saved choice.
+  Reduced motion on the system takes precedence. Interaction sounds start off. Settings preview the same pack the
+  shell plays. Never play a second sound or haptic for the same action.
+- Start in dark. The palette offers light, dark and system. The title bar switch before Commands names the opposite
+  of the drawn scheme, including when following the system. The switch chooses and saves that scheme.
+- Browsers use solid surfaces. The main Windows window uses the person's glass preference, initially the program's
+  `Options::glass`. The Glass command and `useGlass` update it without a reload. Sigrid supplies the translucent
+  levels. Windows can replace acrylic with a solid colour. A secondary window uses the clear material.
+- The Windows startup ground for the default preset follows Sigrid's `--color-sidebar-paper` in both schemes.
+  `tests/preset.test.ts` checks the native constants against the engine. A custom native material belongs to the host.
+- Check normal text at 4.5:1 and control boundaries at 3:1. Keep the sources free of app stylesheets, classes and inline
+  styles. Run `sigrid-audit` on the sources and `auditPage` on the rendered page.
 
 ## The frame
 
@@ -184,9 +165,11 @@ Xiox's, as a theme that Sigrid's engine computes (`ts/preset.ts` of the reposito
 
 ## The window
 
-- The page asks where it runs (`readHost`), and only in a window of its own draws the buttons, marks what drags the window,
-  takes the browser's keys away and speaks to the native side. In a browser nothing of Tauri is called or loaded.
-- The one way from the page to the window is `@acaprino/sigrid/tauri`. The one native side is the crate `imago-shell`.
+- The page asks where it runs (`readHost`). Desktop Tauri gets window controls, drag regions and the desktop guard.
+  The main window communicates with the `imago-shell` crate through `@acaprino/sigrid/tauri`. A browser loads no Tauri code.
+- On mobile Tauri, Sigrid syncs the system bars and sends haptics. Android Back closes an overlay first, then uses
+  history. At the root the first press shows a localized prompt for two seconds, even with `keepNotices`.
+  A second press within that interval exits.
 - The window is hidden until the page has drawn and its theme was told, and has the ground of the look, or its glass, until then,
   so that no start flashes. An app passes `on_run_event` to the run loop: without it a window built again ends the app.
 - The choice of light, dark or the system's and the scheme drawn are both told, when either changes.

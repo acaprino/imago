@@ -36,6 +36,8 @@ npm run demo:serve
 
 Open [the demo at 127.0.0.1:1420](http://127.0.0.1:1420). The **Items** view opens inside `AppWindow`. Press **Ctrl+K** to open the palette or choose **New item** to try a command from the UI.
 
+Imago 0.0.7 uses Sigrid 0.0.34. Press **Ctrl+Shift+U** to open UI Studio. Try the five preset themes, adjust the accent, harmony and tone, then choose **Reset look** to restore the suite defaults. The other tabs demonstrate controls, responsive layouts and undoable actions. [Appearance and settings](docs/using-imago.md#appearance-and-settings)
+
 <details>
 <summary><strong>Try the native Windows 11 window</strong></summary>
 
@@ -45,10 +47,10 @@ The release workflow's demo job uploads `imago-demo` and `demo-shots`. With a si
 
 ## Add Imago to an app
 
-Install the published package and its peers in a React 19 app. This example uses the released Imago 0.0.5 and the Sigrid version it was built against.
+Install the published package and its peers in a React 19 app. This example pairs Imago 0.0.7 with Sigrid 0.0.34.
 
 ```bash
-npm install https://github.com/acaprino/imago/releases/download/v0.0.5/acaprino-imago-0.0.5.tgz https://github.com/acaprino/sigrid/releases/download/v0.0.25/acaprino-sigrid-0.0.25.tgz react@19 react-dom@19 @tauri-apps/api@2.12.4
+npm install https://github.com/acaprino/imago/releases/download/v0.0.7/acaprino-imago-0.0.7.tgz https://github.com/acaprino/sigrid/releases/download/v0.0.34/acaprino-sigrid-0.0.34.tgz react@19 react-dom@19 @tauri-apps/api@2.12.4
 ```
 
 In a React entry point with a `<div id="app"></div>`, a single-screen app can start like this.
@@ -74,7 +76,7 @@ The frame opens on **Items** and displays **Ready**. For a native window, pin th
 
 ```toml
 [dependencies]
-imago-shell = { git = "https://github.com/acaprino/imago", tag = "v0.0.5" }
+imago-shell = { git = "https://github.com/acaprino/imago", tag = "v0.0.7" }
 ```
 
 > [!IMPORTANT]
@@ -96,3 +98,5 @@ Open issues with the app, platform, Imago version, and steps to reproduce. Work 
 ## License
 
 [Apache-2.0](LICENSE).
+
+The [cross-application harness tests](https://github.com/acaprino/mukade/blob/develop/docs/verification/harness-support.md) record the most recent verified version of each CLI, including plugin installation, removal and process shutdown.

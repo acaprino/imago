@@ -15,7 +15,7 @@ release, already built: nothing is compiled when it is installed.
 ```json
 "dependencies": {
   "@acaprino/imago": "https://github.com/acaprino/imago/releases/download/v<x>/acaprino-imago-<x>.tgz",
-  "@acaprino/sigrid": "https://github.com/acaprino/sigrid/releases/download/v0.0.6/acaprino-sigrid-0.0.6.tgz",
+  "@acaprino/sigrid": "https://github.com/acaprino/sigrid/releases/download/v0.0.34/acaprino-sigrid-0.0.34.tgz",
   "@tauri-apps/api": "2.12.4",
   "react": "19.3.1",
   "react-dom": "19.3.1"
@@ -29,7 +29,7 @@ release, already built: nothing is compiled when it is installed.
 imago-shell = { git = "https://github.com/acaprino/imago", tag = "v<x>" }
 ```
 
-- Sigrid (`>=0.0.6`), React 19 and `@tauri-apps/api` are peers: the app has one copy of each. An app that runs only in a browser has
+- Sigrid (`>=0.0.34`), React 19 and `@tauri-apps/api` are peers: the app has one copy of each. An app that runs only in a browser has
   the last one too: it is loaded only in a window, but its bundler must find it.
 - **The app's `tauri` must resolve to exactly 2.12.5.** The crate pins `tauri = "=2.12.5"`, and with it `serde = "=1.0.229"`,
   `serde_json = "=1.0.154"`, `webview2-com = "=0.39.1"`, `windows-core = "=0.62.2"`, `windows-sys = "=0.61.2"` and
@@ -88,26 +88,74 @@ startApp(MURO, document.getElementById('app')!, <Muro />)
 | `useNotices` | `Notices`: the notices kept (`items`, each a `KeptNotice`: `id`, `text`, `kind`, `at`, `unread`), how many are to read (`unread`), `read` when the person has them before their eyes, and `clear`. An app with `keepNotices` draws them in a place of its own, a drawer behind a bell |
 | `useWindow` | `WindowHandle`: whether the app runs in a window of its own, its title, the progress on the taskbar, a call when it is shown again, a notice on the desktop (`tell`: a title, a text and what to do when it is pressed; said only with the window not in front, and it resolves to whether it is said), and the zoom: `zoom` (1 is 100%, from 0.5 to 2) and `setZoom` (a level in, to the nearest tenth; 1 is back to 100%; it resolves to whether the window took it) for the app's settings (a picker of the zoom). They are the zoom the shell already controls with the keys and the wheel, and the level is kept under `storage.zoom`: an app never starts a second `useZoom`, which would be a second controller. In a browser `zoom` is 1 and `setZoom` does nothing |
 | `useGlass` | `Glass`, `[on, set]`: whether the window is glass, and how to make it so or not, for the app's settings (a `SettingRow` with a `Switch`). The palette has the same choice as a command of the look. In a browser it is off and `set` does nothing: an app draws the setting only where `useWindow().own` is true |
-| `useLook` | `Look`: the app's colour as it is drawn now (`accent`, `spot`, `theme`), its `set` changes it while the app runs (an `accent`, a `spot`, or both) and its `reset` goes back to the app's own. The whole theme follows at once: Sigrid's engine makes it again from the one colour, in light and dark, with every contrast held. For a preview of colours or a page of the look; not kept between starts. |
+| `useLook` | The current window's `Look` exposes `preset`, `accent`, `spot`, `tone`, `soundPack`, `theme`, `scheme` and `own`. Use `set` for a preview and `reset` to restore the app's definition. |
 | `useMotionChoice` | `MotionKept`, `[kept, change]`: how the app moves, the person's choice, for the app's settings: `<MotionChoice value={kept} onChange={change} />` of `@acaprino/sigrid/assemblies`. It is the suite's motion (Calm, Fluent, at 90%) until the person chooses, the palette has the same choice as commands («No motion» and Sigrid's presets), and it is kept under `storage.motion`. The shell puts it on the whole window: an app starts no `useKeptMotion` of its own |
-| `useSoundChoice` | `SoundKept`, `[kept, change]`: how the app sounds, the person's choice, for the app's settings: `<SoundSettings value={kept} onChange={change} />` of `@acaprino/sigrid/assemblies`. Off until the person turns it on, kept under `storage.sound`. The shell plays the sounds of what a command or a control does, once for the window: an app mounts no `InteractionSound` and plays none by hand |
+| `useSoundChoice` | `SoundKept`, `[kept, change]`: how the app sounds, the person's choice, for the app's settings: `<SoundSettings value={kept} onChange={change} pack={look.soundPack} />` of `@acaprino/sigrid/assemblies`. Off until the person turns it on, kept under `storage.sound`. The shell plays the sounds of what a command or a control does, once for the window: an app mounts no `InteractionSound` and plays none by hand |
 | `ScreenBoundary` | What fails while it is drawn says so in its place. When its `of` (what it draws) changes, what failed is drawn again and what did not is kept. `AppWindow` has one round the screen, of the view; an app puts one round an inspector that may fail |
 | `useFocusKept` | When one of its arguments changes and what had the focus has gone, the content takes it. `AppWindow` does it for the view; an app with steps of its own passes the step |
 | `focusContent` | Gives the focus to the content: after a press whose own control goes away with what it did |
 
-The commands of the app are Sigrid's `useCommand`, in any component, bound declaratively on `Button` (`command`, `onAction`,
-or `hold` for hold-to-confirm destruction; optionally augment `SigridCommands` and `SigridCues` for compile-time id checks).
-Because the shell mounts Sigrid's `CommandsProvider` (and its `InteractionProvider`) and wires `useInteractionUndo` once for
-the window, any command or action that declares `undo` automatically shows a notice with Undo and binds `Z` outside text
-fields and `ownKeysIn` (R12); an undo that fails says so in the same place, with a button that tries it again. Use `cue`
-with `Count` or `useInteractionCue` to notify distant counters or sections without prop drilling, offer the opt-in sounds in
-the settings with `useSoundChoice` and `SoundSettings` (the shell plays them, and also wires `useNativeHost`, Android
-`useBackNavigation`, mobile `useHaptics` and mobile `set_system_bars` theme sync automatically), use
-`useInteractionEvents` to observe semantic events (`start`, `commit`, `reject`, `undo`, `cue`, `detent`), and
-`useInteractionFeedback` from `@acaprino/sigrid/tauri` only when forwarding opt-in feedback to a custom native command. `examples/demo/src`
-of the repository `acaprino/imago` is a whole app: views, a list with its details, a form, the notices, a job, a screen that
-fails, and an interactive UI Studio with the live colour, the person's choice of motion and sound, Sigrid's controls and
-layouts, and a live event and undo stream. With `?it` after its address the shell and Sigrid's parts speak Italian.
+### Appearance and settings
+
+An existing app can keep its accent and storage keys. By default the suite uses the system font and a generated slate
+ground. Set `preset` in `defineApp` to opt into one of Sigrid's bundled designs. The app keeps its name, accent and
+Imago frame. The optional `tone` and `harmony` override the preset's colour settings. An invalid definition fails at startup.
+
+| Preset | Typeface | Icons | Sound pack |
+|---|---|---|---|
+| Omitted | System | Dreamdiver | Precision |
+| `dreamdiver` | Instrument Sans | Dreamdiver | Precision |
+| `neotokyo` | Exo 2 | Neo-Tokyo | Telemetry |
+| `margin` | IBM Plex Sans | Lucide | Mechanical |
+| `kinetic` | Figtree | Phosphor | Chrono |
+| `ashfall` | Inter | Lucide | Felt |
+
+```tsx
+import { useLook, useSoundChoice } from '@acaprino/imago'
+import { SoundSettings } from '@acaprino/sigrid/assemblies'
+import { Button, Cluster, Column } from '@acaprino/sigrid/primitives'
+
+function AppearanceSettings() {
+  const look = useLook()
+  const [sound, changeSound] = useSoundChoice()
+  return (
+    <Column gap="lg">
+      <Cluster>
+        <Button onAction={() => look.set({ preset: 'margin', tone: 'balanced', harmony: 'analogous' })}>
+          Preview Margin
+        </Button>
+        <Button variant="outline" onAction={() => look.set({ spot: null, harmony: null, tone: null })}>
+          Automatic colours
+        </Button>
+        <Button variant="outline" onAction={look.reset}>Reset look</Button>
+      </Cluster>
+      <SoundSettings value={sound} onChange={changeSound} pack={look.soundPack} />
+    </Column>
+  )
+}
+```
+
+Omitted fields keep their current values. `preset: null` selects the suite default. `spot: null` restores automatic
+selection and `spot: 'none'` disables the second colour. A custom spot accepts `#rrggbb`. A named spot follows the
+accent when it changes. Invalid picker input leaves the last valid value in place. `look.own` means the choices match
+`defineApp`. A preview ends on reset or reload. The saved scheme, glass, motion and sound settings stay independent.
+
+UI Studio in the demo (**Ctrl+Shift+U**) pairs `ThemeGallery` with `ColorMatch`. Selecting a gallery tile also applies its
+sample accent. To keep the app's own colour, pass just the preset ID to `look.set`. Use the shell's hooks for window
+settings. `imago-check` flags a second frame, providers or controllers in app code.
+
+### Commands and native feedback
+
+Define commands with Sigrid's `useCommand` and bind a `Button` through `command` or `onAction`. Return an asynchronous
+write so the button can lock while it runs and confirm on success. Declare `undo` for reversible work. The shell
+offers Undo and binds **Z** outside text fields and `ownKeysIn`. A failed undo can be retried. Use `cue` with `Count`
+or `useInteractionCue` for distant changes. `useInteractionEvents` observes the shared event stream.
+
+The shell mounts `TauriNative` once. Mobile hosts supply the haptics plugin and `set_system_bars` command with the
+appropriate permissions. Android Back dismisses overlays, follows history, then prompts for a second press to exit
+within two seconds. Root exit needs `@tauri-apps/api` 2.12 or later and the corresponding native permission. The
+desktop plugin handles the main window's theme. Browsers load no Tauri modules. Add `?it` to the demo URL to try
+Italian shell and Sigrid labels.
 
 ## 4. The window
 
@@ -140,7 +188,8 @@ fn main() {
 - **`on_run_event` goes to `run`.** When the browser process of the window is lost the window is destroyed and built again, and
   without it that ends the app. An app with a handler of its own calls it there, but not for an exit it prevents.
 - The two grounds are those of the look ([design-file.md](design-file.md), "The look"): they show before the page has drawn and at
-  the edge of a window that is resized. `Options::for_app` gives them too.
+  the edge of a window that is resized. `Options::for_app` gives them too. For a different startup preset, give
+  `Material::Opaque` the matching light and dark grounds from Sigrid. A temporary page preview leaves this host setting alone.
 - `glass` in `Options` is the app's default, until the person chooses: off in `Options::for_app`. The window keeps the person's
   choice in its data folder ([desktop-shell.md](desktop-shell.md), section 1.4).
 - The window is the one called `main` in `tauri.conf.json`, with `"create": false` and no decorations. Its material, its
@@ -165,7 +214,7 @@ focused. The plugin serves the window `open_main` built and refuses every other 
 - the browser's keys stay away in a window, as in the main one. The window needs `core:event:allow-listen` and `core:event:allow-unlisten`
   when its page listens to an event of the app, and nothing else.
 
-The material `clear` is Sigrid's (`ThemeDef.material`, part of Sigrid `>=0.0.6`). `examples/demo/secondary.html` is such a page; `tests/demo.mjs` proves it on a window that only pretends to be Tauri's.
+The material `clear` is Sigrid's (`ThemeDef.material`, part of Sigrid `>=0.0.34`). `examples/demo/secondary.html` is such a page; `tests/demo.mjs` proves it on a window that only pretends to be Tauri's.
 
 Tauri 2 lets the page call the window, the webview or an event only when a capability file grants it. The app needs a file in
 `src-tauri/capabilities/` with these nine permissions. `windows` lists the label of every window that carries the title bar:
@@ -275,3 +324,9 @@ the name). `imago-check` reports every one of them (rule `removed-name`).
 | `@acaprino/imago/graph-layout` | `@acaprino/sigrid/graph` |
 | `@acaprino/imago/react` | `@acaprino/sigrid/layout` |
 | `@acaprino/imago/tokens` | `colorTheme` of `@acaprino/sigrid` |
+
+## Coding-agent harnesses
+
+Use the Sigrid plugin when working on an Imago app in Codex CLI, Claude Code, Pi, OpenCode, DeepSeek Harness, Hermes Agent or Antigravity CLI. Its UI skill points into the installed Imago package, so the shell guidance matches the application's dependency. Run `npx --no imago-check --root .` in the application after changing its shell. The checker reads the same project configuration in every harness.
+
+[Plugin installation](https://github.com/acaprino/sigrid/blob/develop/plugins/sigrid/README.md) · [Tested harness versions](https://github.com/acaprino/mukade/blob/develop/docs/verification/harness-support.md)

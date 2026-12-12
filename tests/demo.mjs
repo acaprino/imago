@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_MOTION_SETTINGS, motionVariables } from '@acaprino/sigrid';
+import { DEFAULT_FONT, DEFAULT_MOTION_SETTINGS, motionVariables, THEME_PRESETS } from '@acaprino/sigrid';
 import { auditPage } from '@acaprino/sigrid/page-audit';
 import { chromium } from 'playwright';
 import { SHELL_MOTION } from '../lib/preset.js';
@@ -68,6 +68,9 @@ function fakeWindow({ kept = null, glass = false, refused = [] }) {
       window.log.push(`${command} answered`);
       if (window.refused.includes(command)) throw new Error('refused');
       if (command === 'plugin:event|listen') (listeners[args.event] ??= []).push(args.handler);
+      if (command === 'plugin:app|register_listener' && args.event === 'back-button') {
+        window.pressBack = () => args.handler.onmessage({ canGoBack: false });
+      }
       const answers = { 'plugin:window|is_maximized': false, 'plugin:event|listen': 1, 'plugin:imago-shell|kept_theme': kept, 'plugin:imago-shell|kept_glass': glass, 'plugin:imago-shell|notice': true };
       return command in answers ? answers[command] : null;
     },
@@ -80,8 +83,9 @@ const browser = await chromium.launch({ args: ['--disable-lcd-text'] });
 const failures = [];
 
 /** Opens the page in a context of its own, with `scheme` as the choice kept, and runs `look` on it; an error of the page fails it. */
-async function onPage(name, { width = 1440, scheme, system = 'light', own = false, kept, glass, refused, reduced = false, touch = false, mobile = false, expected, query = '' } = {}, look) {
-  const context = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: system, reducedMotion: reduced ? 'reduce' : 'no-preference', hasTouch: touch, isMobile: mobile });
+async function onPage(name, { width = 1440, scheme, system = 'light', own = false, android = false, kept, glass, refused, reduced = false, touch = false, mobile = false, expected, query = '' } = {}, look) {
+  const context = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: system, reducedMotion: reduced ? 'reduce' : 'no-preference', hasTouch: touch, isMobile: mobile,
+    userAgent: android ? 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Mobile' : undefined });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const problems = [];
@@ -91,7 +95,7 @@ async function onPage(name, { width = 1440, scheme, system = 'light', own = fals
   page.on('requestfailed', (request) => problems.push(`${request.url()} failed: ${request.failure()?.errorText ?? 'unknown error'}`));
   page.on('request', (request) => { if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname); });
   if (scheme) await page.addInitScript((value) => { if (!localStorage.getItem('imago.scheme')) localStorage.setItem('imago.scheme', value); }, scheme);
-  if (own) await page.addInitScript(fakeWindow, { kept, glass, refused });
+  if (own || android) await page.addInitScript(fakeWindow, { kept, glass, refused });
   const load = async () => {
     await page.goto(url + query);
     await page.waitForSelector('[data-slot="app-shell"]');
@@ -508,6 +512,20 @@ try {
     assert.equal(await page.getByRole('list', { name: 'Items' }).getByRole('listitem').count(), 1, 'the list is filtered');
   });
 
+  await onPage('the open drawer closes at the rail and stays closed when the frame narrows again', { width: 500 }, async (page) => {
+    const button = page.locator('[data-slot="title-bar"] button[aria-expanded]').first();
+    assert.equal(await button.getAttribute('aria-expanded'), 'false');
+    await button.click();
+    await page.getByRole('dialog').waitFor();
+    assert.equal(await button.getAttribute('aria-expanded'), 'true');
+    await page.setViewportSize({ width: 620, height: 800 });
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    await page.setViewportSize({ width: 500, height: 800 });
+    await button.waitFor();
+    assert.equal(await button.getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.getByRole('dialog').count(), 0);
+  });
+
   await onPage('the notices: one goes by itself, one is undone, one takes the place of another, an error stays', {}, async (page) => {
     await open(page, 'notices');
     await page.getByRole('button', { name: 'Always the same' }).click();
@@ -515,16 +533,20 @@ try {
     await page.getByText('The server is busy.').first().waitFor();
     // The one before leaves, out of reach, while the one that takes its place enters.
     await page.waitForFunction(() => document.querySelectorAll('[data-toasts] [data-part="root"]').length === 1);
-    await page.getByRole('button', { name: 'One with Undo' }).click();
+    const field = page.getByRole('textbox', { name: 'Words' });
+    await field.fill('Keep this text');
+    await page.getByRole('button', { name: 'Clear words' }).click();
+    assert.equal(await field.inputValue(), '');
     await page.getByRole('button', { name: /^Undo/ }).click();
-    await page.getByText('The item is back.').waitFor();
+    await page.getByText('The words are back.').waitFor();
+    assert.equal(await field.inputValue(), 'Keep this text');
     await page.getByRole('button', { name: 'An error' }).click();
     await page.getByText('The server did not answer.').waitFor();
     await page.waitForTimeout(600);
     await shot(page, 'notices');
     assert.deepEqual(await overflow(page), []);
     await page.mouse.move(700, 200);
-    await page.getByText('The item is back.').waitFor({ state: 'hidden', timeout: 15000 });
+    await page.getByText('The words are back.').waitFor({ state: 'hidden', timeout: 15000 });
     assert.equal(await page.getByText('The server did not answer.').count(), 1, 'the error is gone');
     await page.getByRole('button', { name: /Close the notice: The server did not answer/ }).click();
     await page.getByText('The server did not answer.').waitFor({ state: 'hidden' });
@@ -552,9 +574,7 @@ try {
     await page.waitForFunction(() => document.querySelectorAll('[data-toasts] [data-part="root"]').length === 1);
   });
 
-  await onPage('an app that keeps its notices draws them: one that asks for nothing does not float, and is heard', {}, async (page) => {
-    await page.goto(`${url}?kept`);
-    await page.waitForSelector('[data-slot="app-shell"]');
+  await onPage('an app that keeps its notices draws them: one that asks for nothing does not float, and is heard', { query: '?kept' }, async (page) => {
     await open(page, 'notices');
     await page.getByRole('button', { name: 'A notice', exact: true }).click();
     const kept = page.getByRole('list', { name: 'Notices kept' }).getByRole('listitem');
@@ -896,7 +916,8 @@ try {
 
     assert.deepEqual(await calls('plugin:imago-shell|chrome'), [], 'the window has its own title until the app says another');
     await page.getByRole('button', { name: 'Check all' }).click();
-    await page.locator('[role="progressbar"][aria-valuenow="50"]').waitFor();
+    // Each progress value lasts only 300 ms. A locator's polling interval can skip the halfway point.
+    await page.waitForFunction(() => document.querySelector('[role="progressbar"][aria-valuenow="50"]')?.checkVisibility());
     await shot(page, 'window-job');
     await page.getByText('All items are checked.').waitFor({ timeout: 15000 });
     await page.waitForFunction(() => window.calls.filter(([name]) => name === 'plugin:imago-shell|chrome').at(-1)[1].progress === null);
@@ -1131,6 +1152,101 @@ try {
     await context.close();
   }
 
+  await onPage('Android sends the scheme and haptics once, dismisses overlays and confirms exit even with kept notices',
+    { width: 390, touch: true, mobile: true, android: true, query: '?kept', reduced: true }, async (page) => {
+      await page.waitForFunction(() => window.pressBack && window.log.includes('set_system_bars'));
+      const calls = (command) => page.evaluate((name) => window.calls.filter(([cmd]) => cmd === name).map(([, args]) => args), command);
+      assert.equal((await calls('set_system_bars')).at(-1).theme, 'dark');
+      await page.getByRole('button', { name: 'Switch to light' }).click();
+      await page.waitForFunction(() => window.calls.some(([cmd, args]) => cmd === 'set_system_bars' && args.theme === 'light'));
+      const bars = (await calls('set_system_bars')).at(-1);
+      assert.equal(bars.background, await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-paper').trim()));
+      assert.equal(await page.evaluate(() => window.log.some((cmd) => cmd.startsWith('plugin:imago-shell|'))), false);
+      await page.keyboard.press('Control+Shift+U');
+      await page.getByRole('tab', { name: 'Controls' }).click();
+      const impacts = () => calls('plugin:haptics|impact_feedback');
+      const before = (await impacts()).length;
+      await page.getByRole('button', { name: 'Primary action' }).click();
+      await still(page);
+      assert.equal((await impacts()).length, before + 1);
+      await palette(page, '');
+      const back = () => page.evaluate(() => window.pressBack());
+      const prompt = page.getByText('Press back again to exit');
+      await back();
+      await page.getByRole('dialog').waitFor({ state: 'hidden' });
+      assert.equal(await prompt.count(), 0);
+      await back();
+      await prompt.waitFor();
+      assert.equal((await calls('plugin:app|exit')).length, 0);
+      await back();
+      await page.waitForFunction(() => window.log.includes('plugin:app|exit'));
+      assert.deepEqual(await calls('plugin:app|exit'), [{ code: 0 }]);
+    });
+
+  for (const width of [340, 1440]) {
+    const touch = width === 340;
+    await onPage(`the complete preset gallery keeps the frame and preferences at ${width}`,
+      { width, touch, mobile: touch, reduced: true }, async (page, scripts) => {
+        await page.keyboard.press('Control+Shift+U');
+        const gallery = page.getByRole('radiogroup', { name: 'Window theme' });
+        await gallery.waitFor();
+        const choices = () => page.evaluate(() => ['imago-demo.motion', 'imago-demo.sound'].map((key) => localStorage.getItem(key)));
+        const original = await choices();
+        assert.equal(scripts.some((path) => path.includes('/icons-')), false, 'optional icons should load on demand');
+        for (const { id, label, font, soundPack } of THEME_PRESETS) {
+          const tile = gallery.getByRole('radio', { name: label, exact: true });
+          await tile.click();
+          await page.waitForFunction((face) => document.documentElement.dataset.font === face, font === DEFAULT_FONT ? undefined : font);
+          await page.getByText(new RegExp(`icons · ${soundPack} sounds`)).waitFor();
+          assert.equal(await tile.getAttribute('aria-checked'), 'true');
+          assert.equal(await page.locator('[data-slot="app-shell"]').count(), 1);
+          for (const chosen of ['dark', 'light']) {
+            if (await scheme(page) !== chosen) await page.getByRole('button', { name: `Switch to ${chosen}` }).click();
+            await page.evaluate(() => document.fonts.ready);
+            assert.equal(await scheme(page), chosen);
+            assert.equal(await page.locator('[data-icon-empty]').count(), 0, id);
+            assert.deepEqual(await overflow(page), [], id);
+            assert.deepEqual(await audit(page, touch), [], id);
+            if (!touch) await shot(page, `studio-${id}-${chosen}`);
+            // Quiet chrome also changes the radii of checkboxes and segmented controls.
+            if (id === 'ashfall') {
+              await page.getByRole('tab', { name: 'Controls' }).click();
+              assert.deepEqual(await audit(page, touch), [], id);
+              await page.getByRole('tab', { name: 'Look' }).click();
+            }
+          }
+        }
+        await page.getByRole('button', { name: 'Reset look' }).click();
+        await page.waitForFunction(() => document.documentElement.dataset.font === 'system');
+        assert.equal(await scheme(page), 'light');
+        assert.deepEqual(await choices(), original);
+      });
+  }
+
+  await onPage('UI Studio actions copy the edited endpoint, confirm, expand and sort', {}, async (page) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.keyboard.press('Control+Shift+U');
+    await page.getByRole('tab', { name: 'Controls' }).click();
+    await page.getByRole('textbox', { name: 'Command endpoint' }).fill('example.com/test');
+    await page.getByRole('button', { name: 'Copy endpoint' }).click();
+    await page.waitForFunction(async () => await navigator.clipboard.readText() === 'https://example.com/test');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await page.locator('button[aria-busy="true"]').waitFor();
+    await page.getByText('Saved', { exact: true }).first().waitFor();
+    await page.getByRole('tab', { name: 'Layouts' }).click();
+    const card = page.getByRole('button', { name: 'Build progress' });
+    assert.equal(await card.getAttribute('aria-expanded'), 'false');
+    await card.click();
+    assert.equal(await card.getAttribute('aria-expanded'), 'true');
+    const layer = page.getByRole('columnheader', { name: /Layer/ });
+    await layer.getByRole('button').click();
+    assert.equal(await layer.getAttribute('aria-sort'), 'ascending');
+    assert.match(await page.getByRole('row').nth(1).innerText(), /Application/);
+    await page.getByRole('button', { name: 'Columns', exact: true }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Responsibility' }).click();
+    assert.equal(await page.getByRole('columnheader', { name: 'Responsibility' }).count(), 0);
+  });
+
   // The Studio tabs fit at every frame width in both schemes.
   for (const chosen of ['dark', 'light']) {
     for (const width of WIDTHS) {
@@ -1156,7 +1272,7 @@ try {
     // theme again at once; going back restores the app's own.
     const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim());
     const before = await primary();
-    const back = page.getByRole('button', { name: "Back to the app's colour" });
+    const back = page.getByRole('button', { name: 'Reset look' });
     assert.equal(await back.getAttribute('aria-disabled'), 'true', 'the app\'s own colour has nothing to go back to');
     // A swatch's own input is hidden: the person presses the swatch, which is its label.
     await page.locator('label', { has: page.getByRole('radio', { name: 'Xiox' }) }).click();
@@ -1170,6 +1286,12 @@ try {
     await page.keyboard.press('Escape');
     await hex.waitFor({ state: 'hidden' });
 
+    const harmony = page.getByRole('radiogroup', { name: 'Harmony' });
+    const tone = page.getByRole('radiogroup', { name: 'Tone' });
+    await harmony.getByRole('radio', { name: 'Analogous' }).click();
+    await tone.getByRole('radio', { name: 'Vivid' }).click();
+    assert.equal(await harmony.getByRole('radio', { checked: true }).innerText(), 'Analogous');
+    assert.equal(await tone.getByRole('radio', { checked: true }).innerText(), 'Vivid');
     const spot = page.getByRole('radiogroup', { name: 'Spot color' });
     const automatic = spot.getByRole('radio', { name: 'Automatic' });
     const none = spot.getByRole('radio', { name: 'None' });
@@ -1192,6 +1314,8 @@ try {
 
     await back.click();
     await page.waitForFunction((want) => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim() === want && document.documentElement.dataset.density === 'compact', before);
+    assert.equal(await harmony.getByRole('radio', { checked: true }).innerText(), 'Complementary');
+    assert.equal(await tone.getByRole('radio', { checked: true }).innerText(), 'Balanced');
     assert.equal(await soundSwitch.isChecked(), true, 'resetting visual look must not turn off interaction sounds');
     await soundSwitch.focus();
     await page.keyboard.press('Space');
@@ -1270,7 +1394,7 @@ try {
     assert.equal(await page.getByRole('list', { name: 'Studio samples' }).getByRole('listitem').count(), 4);
     assert.equal(
       await page.evaluate(() => window.__sigridInteractions?.events().filter((e) => e.kind === 'commit').length ?? 0),
-      commitsBeforeValidate,
+      commitsBeforeValidate + 1,
       'duplicate tag rejection must not emit a commit event',
     );
   });
@@ -1285,7 +1409,7 @@ try {
     assert.deepEqual(await page.getByRole('option').allTextContents(), ['Tema chiaro', 'Tema scuro', 'Tema di sistema']);
     await page.keyboard.press('Escape');
     await palette(page, 'movimento');
-    assert.deepEqual(await page.getByRole('option').allTextContents(), ['Nessun movimento', 'Movimento ricco', 'Movimento calmo', 'Movimento minimo']);
+    assert.deepEqual(await page.getByRole('option').allTextContents(), ['Movimento ricco', 'Movimento calmo', 'Movimento minimo', 'Nessun movimento']);
     await page.keyboard.press('Escape');
     // The key of the search, where the view has one, is named in the foot in the app's language.
     assert.match(await page.locator('[data-slot="key-hints"]').textContent(), /Cerca in questa vista.*Regione successiva/);

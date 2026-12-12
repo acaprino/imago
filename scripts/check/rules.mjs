@@ -36,8 +36,11 @@ export function removedName(source, removed = REMOVED) {
 
 /** The parts of Sigrid the shell draws, or the hook it calls, with what of @acaprino/imago has it. */
 const SHELL = new Map([
-  ['AppShell', 'AppWindow'], ['TitleBar', 'AppWindow'], ['WindowControls', 'AppWindow'], ['CommandPalette', 'AppWindow'],
+  ['AppShell', 'AppWindow'], ['ThemeShell', 'AppWindow'], ['FrameShell', 'AppWindow'], ['TitleBar', 'AppWindow'], ['WindowControls', 'AppWindow'], ['CommandPalette', 'AppWindow'],
   ['CommandsProvider', 'startApp'], ['InteractionProvider', 'startApp'], ['useInteractionUndo', 'startApp'], ['useSchemeCommands', 'startApp'], ['Toasts', 'useNotify'],
+  ['IconProvider', 'startApp'], ['MotionProvider', 'startApp'], ['applyKeptScheme', 'startApp'], ['applyThemePreset', 'useLook'],
+  ['useDesktopGuard', 'startApp'], ['useWindowTheme', 'startApp'], ['useZoom', 'useWindow'],
+  ['useWindowControls', 'AppWindow'], ['useSnapLayouts', 'AppWindow'],
   // How the app moves and sounds is the person's choice, kept and put on the window once: a second keeper would be a second controller.
   ['applyKeptMotion', 'startApp'], ['useMotionCommands', 'startApp'], ['useKeptMotion', 'useMotionChoice'],
   ['InteractionSound', 'useSoundChoice'], ['useKeptSound', 'useSoundChoice'],

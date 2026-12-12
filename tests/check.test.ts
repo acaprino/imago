@@ -150,6 +150,18 @@ describe('shell-import', () => {
     assert.match(rules.shellImport(parseSource('src/a.tsx', names))[0].message, /useSoundChoice of @acaprino\/imago/);
   });
 
+  test('a second frame or controller belongs to the shell, while preset data and settings belong to apps', () => {
+    const names = `import { FrameShell, ThemeShell, Panel } from '@acaprino/sigrid/layout';
+import { IconProvider, MotionProvider, useDesktopGuard, applyThemePreset, extendTheme, themeSpec, useIconPack } from '@acaprino/sigrid';
+import { applyKeptScheme, ColorMatch, ThemeGallery } from '@acaprino/sigrid/assemblies';
+import { useWindowTheme, useZoom, useWindowControls, useSnapLayouts, readHost } from '@acaprino/sigrid/tauri';
+import type { FrameShell } from '@acaprino/sigrid';`;
+    assert.deepEqual(found(names), [
+      '1 FrameShell', '1 ThemeShell', '2 IconProvider', '2 MotionProvider', '2 useDesktopGuard', '2 applyThemePreset',
+      '3 applyKeptScheme', '4 useWindowTheme', '4 useZoom', '4 useWindowControls', '4 useSnapLayouts',
+    ]);
+  });
+
   test('finds native host, Back and haptics hooks from @acaprino/sigrid/tauri, which the shell wires once', () => {
     const names = "import { TauriNative, useBackNavigation, useHaptics, useNativeHost, useTauriNative, createNativeDialogs } from '@acaprino/sigrid/tauri';\n";
     assert.deepEqual(found(names), ['1 TauriNative', '1 useBackNavigation', '1 useHaptics', '1 useNativeHost', '1 useTauriNative']);

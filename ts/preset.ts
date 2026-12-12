@@ -1,83 +1,105 @@
-// The look of the suite, after Xiox: a theme of Sigrid's engine, made from the one colour of an app. Imago computes no colour:
-// it names the suite's choices (the ground's hue, the corners, the keys, the borders, the tabs) and Sigrid does the rest.
-import { applyDensity, applyFont, colorTheme, DEFAULT_MOTION_SETTINGS, spotOf, SYSTEM_FONT, type ThemeDef, type ThemeTone } from '@acaprino/sigrid';
-import type { KeptMotion, KeptMotionOptions } from '@acaprino/sigrid/assemblies';
+// The suite uses Sigrid's desktop preset with the system face and generated slate surfaces.
+// Sigrid owns the palette, shapes, density, typography, regional tints and sounds.
+import {
+  DREAMDIVER_THEME, extendTheme, isAccentColor, isColorHarmony, isThemePresetId, profileMotion,
+  spotOf, SYSTEM_FONT, themePresetById, themeSpec, TONE_PRESETS, type ColorHarmony, type ThemeDef,
+  type ThemePreset, type ThemePresetId, type TonePreset,
+} from '@acaprino/sigrid';
+import type { KeptMotion, KeptMotionOptions, SchemeCommandsOptions } from '@acaprino/sigrid/assemblies';
 
-// What the suite asks of Sigrid by name, beside its colours. Each is a choice Sigrid leaves off: the theme's own here, then
-// the tone, then what is put on the page.
-const HOOKS = {
-  shape: 'soft',
-  radii: { sm: 4, md: 6, lg: 10, xl: 10, chip: 4 },
-  keys: 'boxed',
-  tabs: 'bold',
-  statusStrip: 'tall',
-  material: 'solid',
-} satisfies Partial<ThemeDef>;
+export interface Appearance {
+  accent: string;
+  spot?: string;
+  preset?: ThemePresetId;
+  harmony?: ColorHarmony;
+  tone?: TonePreset;
+}
 
-/** The tone as the colours are written: Sigrid's default one would make them more saturated. */
-export const SHELL_TONE: ThemeTone = { intensity: 'theme', light: 'theme' };
+export type LookChange = { accent?: string; spot?: string | null; preset?: ThemePresetId | null; harmony?: ColorHarmony | null; tone?: TonePreset | null };
 
-/**
- * How the suite moves until the person chooses: Sigrid's Calm preset with Fluent curves at 90% of Sigrid's durations.
- * It is the start of a choice that is the person's, kept between starts (Sigrid's `useKeptMotion`).
- */
-export const SHELL_MOTION: KeptMotion = { enabled: true, ease: 'fluent', pace: 0.9, settings: { ...DEFAULT_MOTION_SETTINGS, preset: 'calm' } };
+// An explicit ground asks Sigrid to generate both ladders, including the translucent surfaces for acrylic.
+// The suite keeps its sheet, title bar and keyboard navigation with every preset.
+const SUITE = extendTheme(DREAMDIVER_THEME, {
+  font: SYSTEM_FONT.id,
+  heading: null,
+  ground: DREAMDIVER_THEME.look.ground,
+});
 
-/** Where the person's choice of motion is kept, as Sigrid's hooks of it are asked: the app moves until the person says otherwise. */
+const validSpot = (value: string) => isAccentColor(value) || (typeof value === 'string' && /^(quiet|balanced|loud|none)$/i.test(value));
+
+export function checkAppearance(app: Appearance & { id: string }): void {
+  if (!isAccentColor(app.accent)) throw new Error(`the accent of ${app.id} is ${app.accent}, not a colour as #rrggbb`);
+  if (app.spot !== undefined && !validSpot(app.spot)) throw new Error(`the spot of ${app.id} is ${app.spot}, not quiet, balanced, loud, none or a colour as #rrggbb`);
+  if (app.preset !== undefined && !isThemePresetId(app.preset)) throw new Error(`unknown preset of ${app.id}: ${app.preset}`);
+  if (app.harmony !== undefined && !isColorHarmony(app.harmony)) throw new Error(`unknown harmony of ${app.id}: ${app.harmony}`);
+  if (app.tone !== undefined && !TONE_PRESETS.includes(app.tone)) throw new Error(`unknown tone of ${app.id}: ${app.tone}`);
+}
+
+export function appearanceOf({ accent, spot, preset, harmony, tone }: Appearance): Appearance {
+  return { accent: accent.toLowerCase(), spot: spot?.toLowerCase(), preset, harmony, tone };
+}
+
+/** A picker can send incomplete values. Keep the last valid choice for each field until its replacement is complete. */
+export function changeAppearance(now: Appearance, next: LookChange): Appearance {
+  return {
+    accent: isAccentColor(next.accent) ? next.accent.toLowerCase() : now.accent,
+    spot: next.spot === null ? undefined : next.spot !== undefined && validSpot(next.spot) ? next.spot.toLowerCase() : now.spot,
+    preset: next.preset === null ? undefined : isThemePresetId(next.preset) ? next.preset : now.preset,
+    harmony: next.harmony === null ? undefined : isColorHarmony(next.harmony) ? next.harmony : now.harmony,
+    tone: next.tone === null ? undefined : next.tone && TONE_PRESETS.includes(next.tone) ? next.tone : now.tone,
+  };
+}
+
+function spotColor({ accent, spot }: Appearance): string | null | undefined {
+  switch (spot?.toLowerCase()) {
+    case 'quiet': return spotOf({ color: accent, harmony: 'analogous' });
+    case 'balanced':
+    case 'loud': return spotOf({ color: accent, harmony: 'complementary' });
+    case 'none': return null;
+    default: return spot?.toLowerCase();
+  }
+}
+
+/** Keep the app's identity and brand when changing preset. Derive named spots again whenever the seed changes. */
+export function shellPreset(app: { id: string; name: string }, look: Appearance): ThemePreset {
+  const base = look.preset ? themePresetById(look.preset) : SUITE;
+  // The quiet chrome in Sigrid 0.0.34 draws checkboxes and segments at 3px and navigation at 4px.
+  // Match its smallest control while preserving Ashfall's larger corners and chip and button sizes.
+  const radii = base.look.chrome === 'quiet' && base.look.radii ? { ...base.look.radii, sm: 3 } : base.look.radii;
+  const preset = extendTheme(base, {
+    look: { radii },
+    id: app.id, label: app.name, color: look.accent, spot: spotColor(look),
+    harmony: look.harmony, tone: look.tone,
+  });
+  return { ...preset, frame: SUITE.frame };
+}
+
+/** The public palette stays a ThemeDef, so existing consumers can still read its surfaces. */
+export function shellTheme(app: Appearance & { id: string; name: string }): ThemeDef {
+  return themeSpec(shellPreset(app, app));
+}
+
+/** The preset applied before paint and on every scheme change. Never let a preset replace the person's motion. */
+export function lookOf(key: string, preset: ThemePreset, motion: KeptMotion, glass: boolean, secondary: boolean): SchemeCommandsOptions {
+  const material = secondary ? 'clear' : glass ? 'glass' : 'solid';
+  return { storageKey: key, theme: extendTheme(preset, { look: { material }, motion: { ease: motion.ease, pace: motion.pace } }) };
+}
+
+/** How the suite moves until the person chooses. */
+export const SHELL_MOTION: KeptMotion = { enabled: true, ...SUITE.motion, settings: profileMotion(SUITE.tone) };
+
 export const motionOf = (app: { storage: { motion: string } }): KeptMotionOptions => ({ storageKey: app.storage.motion, defaultEnabled: true });
 
-/**
- * Keeps the suite's motion as the choice under `key` where nothing is kept yet, so that Sigrid's kept motion starts from it
- * and the person's own choice, once made, takes its place.
- * shortcut: a browser that gives no storage at all starts from Sigrid's own motion, at Sigrid's pace; until Sigrid's kept
- * motion takes the start of an app.
- */
-export function keepShellMotion(key: string): void {
+/** Seed only an empty key. Every subsequent start, including a secondary window, respects the saved choice. */
+export function keepShellMotion(key: string, preset: ThemePreset): void {
   try {
-    if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(SHELL_MOTION));
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ ...SHELL_MOTION, ...preset.motion }));
   } catch {
-    // No storage here.
+    // Sigrid keeps a choice made without storage in memory for this page.
   }
 }
 
-/** Puts on the page what is not the theme's. The bold tabs are at 700, which the system's font has and Sigrid's do not. */
-export function dress(root: HTMLElement): void {
-  applyDensity(root, 'compact');
-  applyFont(root, SYSTEM_FONT.id);
-}
-
-/**
- * The ground of the suite: its hue tints the grays of every app (a slate, after Xiox's window), a breath in light and more in
- * dark. Only its hue counts: Sigrid's engine makes the grays.
- */
-// design-check-ignore-next-line color-value: the hue of the suite's ground, which Sigrid's engine turns into its grays
-const GROUND = '#1a202c';
-const SPOT_HARMONY = 'complementary';
-
-/**
- * The theme of an app, from its one colour. Sigrid's engine does all of it: the accent of each scheme from the colour's hue
- * (`accentAt: 'scheme'`, so a pale and a deep shade of one colour give the same app), the grays from the suite's ground, the
- * colour of attention from the accent (or the one the app names), and every contrast. Imago only says which of Sigrid's
- * choices the suite takes.
- */
-export function shellTheme({ id, name, accent, spot }: { id: string; name: string; accent: string; spot?: string | undefined }): ThemeDef {
-  let spotColor: string | null | undefined = spot?.toLowerCase();
-  switch (spotColor) {
-    case 'quiet':
-      spotColor = spotOf({ color: accent, harmony: 'analogous' });
-      break;
-    case 'balanced':
-    case 'loud':
-      spotColor = spotOf({ color: accent, harmony: SPOT_HARMONY });
-      break;
-    case 'none':
-      spotColor = null;
-      break;
-  }
-  return { ...colorTheme({ id, label: name, color: accent, accentAt: 'scheme', ground: GROUND, harmony: SPOT_HARMONY, spot: spotColor }), ...HOOKS };
-}
-
-/** The accent of an app in each scheme, as Sigrid's engine states it before it holds the contrast: for an app's own drawing of its colour. */
+/** The accent of an app in each scheme before Sigrid holds the contrast. */
 export function accentsOf(accent: string): { dark: string; light: string } {
   const { surfaces } = shellTheme({ id: 'accent', name: 'accent', accent });
   return { dark: surfaces!.dark.accent, light: surfaces!.light.accent };
